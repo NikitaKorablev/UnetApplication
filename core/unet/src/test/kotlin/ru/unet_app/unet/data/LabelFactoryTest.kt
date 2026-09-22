@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.unet_app.model.PredictedClasses
 import ru.unet_app.unet.models.classes.Axon
-import ru.unet_app.unet.models.classes.BaseLabel
 import ru.unet_app.unet.models.classes.Boundaries
 import ru.unet_app.unet.models.classes.Mitochondria
 import ru.unet_app.unet.models.classes.MitochondriaBoundaries
@@ -15,7 +14,6 @@ import ru.unet_app.unet.models.classes.PSD
 import ru.unet_app.unet.models.classes.Vesicles
 
 class LabelFactoryTest {
-
     private val emptyLabel = Array(10) { FloatArray(10) }
 
     @Test

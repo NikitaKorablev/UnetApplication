@@ -1,6 +1,5 @@
 package ru.unet_app.unet.models
 
-import android.graphics.Bitmap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows

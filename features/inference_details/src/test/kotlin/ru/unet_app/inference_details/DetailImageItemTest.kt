@@ -5,7 +5,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import ru.unet_app.inference_details.presentation.detail.DetailImageItem
 
-
 class DetailImageItemTest {
 
     @Test

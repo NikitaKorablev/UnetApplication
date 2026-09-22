@@ -2,7 +2,6 @@ package ru.unet_app.transparency_settings.presentation
 
 import android.graphics.Bitmap
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
-import androidx.lifecycle.ViewModel
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -23,7 +22,6 @@ import ru.unet_app.model.PredictedClasses
 import ru.unet_app.model.TransparencyState
 import ru.unet_app.transparency_settings.domain.repository.TransparencyImageProcRepository
 import java.io.File
-import java.util.ArrayList
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

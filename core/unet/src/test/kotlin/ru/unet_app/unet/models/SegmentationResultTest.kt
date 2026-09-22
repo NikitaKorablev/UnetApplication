@@ -4,6 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
+import ru.unet_app.unet.models.classes.Axon
+import ru.unet_app.unet.models.classes.Boundaries
+import ru.unet_app.unet.models.classes.Mitochondria
+import ru.unet_app.unet.models.classes.MitochondriaBoundaries
+import ru.unet_app.unet.models.classes.PSD
+import ru.unet_app.unet.models.classes.Vesicles
 
 
 class SegmentationResultTest {
@@ -56,12 +62,12 @@ class SegmentationResultTest {
 
     private fun createMockLabeledData(): LabeledData {
         return LabeledData(
-            mitochondria = ru.unet_app.unet.models.classes.Mitochondria(Array(10) { FloatArray(10) }),
-            PSD = ru.unet_app.unet.models.classes.PSD(Array(10) { FloatArray(10) }),
-            vesicles = ru.unet_app.unet.models.classes.Vesicles(Array(10) { FloatArray(10) }),
-            axon = ru.unet_app.unet.models.classes.Axon(Array(10) { FloatArray(10) }),
-            boundaries = ru.unet_app.unet.models.classes.Boundaries(Array(10) { FloatArray(10) }),
-            mitochondriaBoundaries = ru.unet_app.unet.models.classes.MitochondriaBoundaries(Array(10) { FloatArray(10) })
+            mitochondria = Mitochondria(Array(10) { FloatArray(10) }),
+            PSD = PSD(Array(10) { FloatArray(10) }),
+            vesicles = Vesicles(Array(10) { FloatArray(10) }),
+            axon = Axon(Array(10) { FloatArray(10) }),
+            boundaries = Boundaries(Array(10) { FloatArray(10) }),
+            mitochondriaBoundaries = MitochondriaBoundaries(Array(10) { FloatArray(10) })
         )
     }
 }
