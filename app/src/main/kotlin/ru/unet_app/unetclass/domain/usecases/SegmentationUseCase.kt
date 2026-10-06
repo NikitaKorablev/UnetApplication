@@ -8,8 +8,8 @@ import ru.unet_app.model.ResultState
 import ru.unet_app.unet.di.LiteRTModel
 import ru.unet_app.unet.di.PytorchModel
 import ru.unet_app.unet.domain.UnetModel
-import ru.unet_app.unet.models.SegmentationResult
 import ru.unet_app.unet.domain.usecases.SplitImageIntoTilesUseCase
+import ru.unet_app.unet.models.SegmentationResult
 import javax.inject.Inject
 import javax.inject.Provider
 

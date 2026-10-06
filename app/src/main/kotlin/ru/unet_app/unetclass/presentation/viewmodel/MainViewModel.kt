@@ -5,21 +5,25 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import androidx.core.graphics.createBitmap
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.unet_app.datastore.data.PredictionHistoryItem
 import ru.unet_app.model.InferenceMetadata
 import ru.unet_app.model.ResultState
 import ru.unet_app.unet.models.SegmentationResult
 import ru.unet_app.unetclass.domain.usecases.SaveImageStitcherUseCase
 import ru.unet_app.unetclass.domain.usecases.SegmentationUseCase
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -31,35 +35,28 @@ class MainViewModel @Inject constructor(
     private val startSegmentation: SegmentationUseCase,
     private val saveImageStitcher: SaveImageStitcherUseCase
 ): ViewModel() {
-    // LiveData для изображения
-    private val _bitmap = MutableLiveData<Bitmap?>()
-    val bitmap: LiveData<Bitmap?> = _bitmap
-
-    // LiveData для типа модели (false - LiteRT/TFLite, true - PyTorch)
-    private val _usePyTorch = MutableLiveData<Boolean>(false)
-    val usePyTorch: LiveData<Boolean> = _usePyTorch
-
-    // LiveData для URI выбранного изображения
-    private val _selectedImageUri = MutableLiveData<Uri?>()
-    val selectedImageUri: LiveData<Uri?> = _selectedImageUri
-
-    // LiveData для списка истории
-    private val _historyItems = MutableLiveData<List<PredictionHistoryItem>>(emptyList())
-    val historyItems: LiveData<List<PredictionHistoryItem>> = _historyItems
-
-    // LiveData для выбранного элемента истории
-    private val _selectedHistoryItem = MutableLiveData<PredictionHistoryItem?>()
-    val selectedHistoryItem: LiveData<PredictionHistoryItem?> = _selectedHistoryItem
-
     val buttonsStateManager = ButtonsStateManager()
 
-    // LiveData для сообщений об ошибках
-    private val _errorMessage = MutableLiveData<String?>()
-    val errorMessage: LiveData<String?> = _errorMessage
+    private val _bitmap = MutableStateFlow<Bitmap?>(null)
+    val bitmap: StateFlow<Bitmap?> = _bitmap.asStateFlow()
 
-    // LiveData для результата сегментации
-    private val _segmentationResult = MutableLiveData<Bitmap?>()
-    val segmentationResult: LiveData<Bitmap?> = _segmentationResult
+    private val _usePyTorch = MutableStateFlow(false)
+    val usePyTorch: StateFlow<Boolean> = _usePyTorch.asStateFlow()
+
+    private val _selectedImageUri = MutableStateFlow<Uri?>(null)
+    val selectedImageUri: StateFlow<Uri?> = _selectedImageUri.asStateFlow()
+
+    private val _historyItems = MutableStateFlow<List<PredictionHistoryItem>>(emptyList())
+    val historyItems: StateFlow<List<PredictionHistoryItem>> = _historyItems.asStateFlow()
+
+    private val _selectedHistoryItem = MutableStateFlow<PredictionHistoryItem?>(null)
+    val selectedHistoryItem: StateFlow<PredictionHistoryItem?> = _selectedHistoryItem.asStateFlow()
+
+    private val _errorMessage = MutableSharedFlow<String?>()
+    val errorMessage: SharedFlow<String?> = _errorMessage.asSharedFlow()
+
+    private val _segmentationResult = MutableStateFlow<Bitmap?>(null)
+    val segmentationResult: StateFlow<Bitmap?> = _segmentationResult.asStateFlow()
 
     private var segmentationIsStarted = false
     private var _lastSavedPath = ""
@@ -79,22 +76,21 @@ class MainViewModel @Inject constructor(
      * Выполняет сегментацию изображения
      */
     fun runSegmentation(inputBitmap: Bitmap) {
-        if (segmentationIsStarted) return // Предотвращение повторного запуска
+        if (segmentationIsStarted) return
 
         segmentationIsStarted = true
-        viewModelScope.launch(
-            Dispatchers.Default + CoroutineExceptionHandler { _, throwable ->
-                throwable.printStackTrace()
-                Log.e(TAG, "Segmentation error")
-                _errorMessage.postValue(throwable.message)
-                segmentationIsStarted = false
-                buttonsStateManager.enableButtons()
-            }
-        ) {
+        val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+            throwable.printStackTrace()
+            Log.e(TAG, "Segmentation error")
+            viewModelScope.launch { _errorMessage.emit(throwable.message) }
+            segmentationIsStarted = false
+            buttonsStateManager.enableButtons()
+        }
+
+        viewModelScope.launch(Dispatchers.Default + exceptionHandler) {
             Log.i(TAG, "Segmentation started")
-            val result = startSegmentation(inputBitmap, _usePyTorch.value ?: false) { historyItems ->
-                // Обновляем список истории
-                val currentItems = _historyItems.value ?: emptyList()
+            val result = startSegmentation(inputBitmap, _usePyTorch.value) { historyItems ->
+                val currentItems = _historyItems.value
                 _historyItems.value = historyItems + currentItems
             }
 
@@ -124,7 +120,6 @@ class MainViewModel @Inject constructor(
                         _lastSavedPath = outputPath
                         _segmentationResult.value = unitedMask
                         _bitmap.value = unitedMask
-                        _errorMessage.value = null
 
                         segmentationIsStarted = false
                         buttonsStateManager.enableButtons()
@@ -166,7 +161,7 @@ class MainViewModel @Inject constructor(
                     _selectedHistoryItem.value = historyItem
                 }
             } catch (e: Exception) {
-                _errorMessage.value = "Error loading history image: ${e.message}"
+                _errorMessage.emit("Error loading history image: ${e.message}")
             }
         }
     }
@@ -185,7 +180,7 @@ class MainViewModel @Inject constructor(
             imageHeight = data.labeledData.height
         )
 
-        val currentItems = _historyItems.value ?: emptyList()
+        val currentItems = _historyItems.value
         _historyItems.value = listOf(historyItem) + currentItems
     }
 
@@ -228,13 +223,6 @@ class MainViewModel @Inject constructor(
 
         grayscaleBitmap.setPixels(pixels, 0, width, 0, 0, width, height)
         return grayscaleBitmap
-    }
-
-    /**
-     * Очищает ошибку
-     */
-    fun clearError() {
-        _errorMessage.value = null
     }
 
     companion object {

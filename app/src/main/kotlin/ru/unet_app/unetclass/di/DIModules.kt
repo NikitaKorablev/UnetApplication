@@ -1,11 +1,11 @@
 package ru.unet_app.unetclass.di
 
-import ru.unet_app.domain.utils.Router
-import ru.unet_app.unetclass.utils.AppNavigationComponent
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import ru.unet_app.domain.utils.Router
+import ru.unet_app.unetclass.utils.AppNavigationComponent
 import javax.inject.Singleton
 
 @Module

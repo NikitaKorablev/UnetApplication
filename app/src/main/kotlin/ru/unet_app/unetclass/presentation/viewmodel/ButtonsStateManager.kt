@@ -1,20 +1,21 @@
 package ru.unet_app.unetclass.presentation.viewmodel
 
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 class ButtonsStateManager {
-    private val _selectImageButtonIsEnabled = MutableLiveData(true)
-    val selectImageButtonIsEnabled: LiveData<Boolean> = _selectImageButtonIsEnabled
+    private val _selectImageButtonIsEnabled = MutableStateFlow(true)
+    val selectImageButtonIsEnabled: StateFlow<Boolean> = _selectImageButtonIsEnabled.asStateFlow()
 
-    private val _predictButtonIsEnabled = MutableLiveData(false)
-    val predictButtonsIsEnabled: LiveData<Boolean> = _predictButtonIsEnabled
+    private val _predictButtonIsEnabled = MutableStateFlow(false)
+    val predictButtonsIsEnabled: StateFlow<Boolean> = _predictButtonIsEnabled.asStateFlow()
 
-    private val _settingsButtonIsEnabled = MutableLiveData(false)
-    val settingsButtonIsEnabled: LiveData<Boolean> = _settingsButtonIsEnabled
+    private val _settingsButtonIsEnabled = MutableStateFlow(false)
+    val settingsButtonIsEnabled: StateFlow<Boolean> = _settingsButtonIsEnabled.asStateFlow()
 
-    private val _moreInfoButtonIsEnabled = MutableLiveData(false)
-    val moreInfoButtonIsEnabled: LiveData<Boolean> = _moreInfoButtonIsEnabled
+    private val _moreInfoButtonIsEnabled = MutableStateFlow(false)
+    val moreInfoButtonIsEnabled: StateFlow<Boolean> = _moreInfoButtonIsEnabled.asStateFlow()
 
     fun imageSelected() {
         _predictButtonIsEnabled.value = true
@@ -37,5 +38,4 @@ class ButtonsStateManager {
         _settingsButtonIsEnabled.value = false
         _moreInfoButtonIsEnabled.value = false
     }
-
 }

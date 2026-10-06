@@ -13,13 +13,17 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import ru.unet_app.domain.utils.Router
 import ru.unet_app.unetclass.R
 import ru.unet_app.unetclass.databinding.ActivityMainBinding
 import ru.unet_app.unetclass.presentation.viewmodel.MainViewModel
 import ru.unet_app.unetclass.utils.MainActivityNav
-import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import javax.inject.Inject
 
@@ -129,10 +133,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Метод displayImageFromHistory больше не нужен,
-    // так как загрузка изображений из истории теперь происходит через ViewModel
-    // При необходимости этот функционал можно вызвать через viewModel.loadHistoryImage(historyItem)
-
     private fun loadBitmapFromPath(imagePath: String): Bitmap? {
         return try {
             val file = File(imagePath)
@@ -147,70 +147,69 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun observeViewModel() {
-        // Подписка на изменения bitmap
-        viewModel.bitmap.observe(this) { bitmap ->
-            binding.imageView.setImageBitmap(bitmap)
-        }
-
-        // Подписка на изменения URI изображения
-        viewModel.selectedImageUri.observe(this) { uri ->
-            // URI используется для передачи в другие компоненты при необходимости
-        }
-
-        // Подписка на изменения состояния кнопок
-        viewModel.buttonsStateManager.selectImageButtonIsEnabled.observe(this) { isEnabled ->
-            binding.selectImageBtn.isEnabled = isEnabled
-        }
-        viewModel.buttonsStateManager.predictButtonsIsEnabled.observe(this) { isEnabled ->
-            binding.predictBtn.isEnabled = isEnabled
-        }
-        viewModel.buttonsStateManager.settingsButtonIsEnabled.observe(this) { isEnabled ->
-            binding.settingsBtn.isEnabled = isEnabled
-        }
-        viewModel.buttonsStateManager.moreInfoButtonIsEnabled.observe(this) { isEnabled ->
-            binding.moreInfoButton.isEnabled = isEnabled
-        }
-
-        // Подписка на список истории
-        viewModel.historyItems.observe(this) { historyItems ->
-            historyAdapter.updateItems(historyItems)
-        }
-
-        // Подписка на выбранный элемент истории
-        viewModel.selectedHistoryItem.observe(this) { selectedHistoryItem ->
-            // Обработка изменения выбранного элемента истории
-            // Может потребоваться дополнительная логика
-        }
-
-        // Подписка на тип модели для синхронизации меню
-        viewModel.usePyTorch.observe(this) { usePyTorch ->
-            val menu = binding.navigationView.menu
-            if (usePyTorch) {
-                menu.findItem(R.id.model_pytorch).isChecked = true
-            } else {
-                menu.findItem(R.id.model_tflite).isChecked = true
+    private fun observeViewModel() = lifecycleScope.launch {
+        repeatOnLifecycle(Lifecycle.State.STARTED) {
+            launch {
+                viewModel.bitmap.collect { binding.imageView.setImageBitmap(it) }
             }
-        }
 
-        // Подписка на сообщения об ошибках
-        viewModel.errorMessage.observe(this) { errorMessage ->
-            errorMessage?.let {
-                Toast.makeText(this, it, Toast.LENGTH_LONG).show()
-                viewModel.clearError() // Очищаем ошибку после показа
+            launch {
+                viewModel.buttonsStateManager.selectImageButtonIsEnabled.collect {
+                    binding.selectImageBtn.isEnabled = it
+                }
             }
-        }
 
-        // Подписка на результат сегментации
-        viewModel.segmentationResult.observe(this) { resultBitmap ->
-            resultBitmap?.let {
-                binding.imageView.setImageBitmap(it)
-                Toast.makeText(
-                    this,
-                    "Results saved successfully in Pictures/UnetClass/",
-                    Toast.LENGTH_LONG
-                ).show()
-                viewModel.clearSegmentationResultEvent()
+            launch {
+                viewModel.buttonsStateManager.predictButtonsIsEnabled.collect {
+                    binding.predictBtn.isEnabled = it
+                }
+            }
+
+            launch {
+                viewModel.buttonsStateManager.settingsButtonIsEnabled.collect {
+                    binding.settingsBtn.isEnabled = it
+                }
+            }
+
+            launch {
+                viewModel.buttonsStateManager.moreInfoButtonIsEnabled.collect {
+                    binding.moreInfoButton.isEnabled = it
+                }
+            }
+
+            launch {
+                viewModel.historyItems.collect { historyAdapter.updateItems(it) }
+            }
+
+            launch {
+                viewModel.usePyTorch.collect { usePyTorch ->
+                    val menu = binding.navigationView.menu
+
+                    val itemId = if (usePyTorch) R.id.model_pytorch else R.id.model_tflite
+                    menu.findItem(itemId).isChecked = true
+                }
+            }
+
+            launch {
+                viewModel.errorMessage.collect { errorMessage ->
+                    errorMessage?.let {
+                        Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+
+            launch {
+                viewModel.segmentationResult.collect { resultBitmap ->
+                    resultBitmap?.let {
+                        binding.imageView.setImageBitmap(it)
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Results saved successfully in Pictures/UnetClass/",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        viewModel.clearSegmentationResultEvent()
+                    }
+                }
             }
         }
     }

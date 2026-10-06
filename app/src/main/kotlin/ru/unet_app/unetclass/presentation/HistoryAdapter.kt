@@ -70,15 +70,11 @@ class HistoryAdapter(
             timeTextView.text = "${item.executionTime} ms"
             dimensionsTextView.text = "${item.imageWidth}x${item.imageHeight}"
 
-            // Устанавливаем фон в зависимости от состояня выделения
-            if (isSelected) {
-                itemView.setBackgroundColor(ContextCompat.getColor(itemView.context, R.color.white))
-            } else {
-                itemView.setBackgroundColor(ContextCompat.getColor(itemView.context, android.R.color.transparent))
-            }
+            // Устанавливаем фон в зависимости от состояния выделения
+            val colorId = if (isSelected) R.color.white else android.R.color.transparent
+            itemView.setBackgroundColor(ContextCompat.getColor(itemView.context, colorId))
 
             itemView.setOnClickListener {
-                // Обновляем выбранную позицию
                 val currentPosition = adapterPosition
                 if (currentPosition != RecyclerView.NO_POSITION) {
                     setSelectedPosition(currentPosition)
