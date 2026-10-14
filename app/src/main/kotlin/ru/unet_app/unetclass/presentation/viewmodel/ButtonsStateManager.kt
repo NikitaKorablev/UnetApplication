@@ -5,6 +5,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class ButtonsStateManager {
+    fun update(busy: Boolean, hasSource: Boolean, hasResult: Boolean) {
+        _selectImageButtonIsEnabled.value = !busy
+        _predictButtonIsEnabled.value = !busy && hasSource
+        _settingsButtonIsEnabled.value = !busy && hasResult
+        _moreInfoButtonIsEnabled.value = !busy && hasResult
+    }
     private val _selectImageButtonIsEnabled = MutableStateFlow(true)
     val selectImageButtonIsEnabled: StateFlow<Boolean> = _selectImageButtonIsEnabled.asStateFlow()
 

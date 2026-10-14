@@ -57,9 +57,11 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.segmentation)
+    implementation(projects.services.segmentation)
+    implementation(libs.coroutines.android)
     implementation(projects.core.domain)
     implementation(projects.core.model)
-    implementation(projects.core.unet)
     implementation(projects.core.datastore)
     implementation(projects.features.transparencySettings)
     implementation(projects.features.inferenceDetails)
@@ -93,5 +95,4 @@ dependencies {
     testImplementation(libs.androidx.lifecycle.viewmodel.ktx)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.robolectric)
 }

@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "caseId": "microscopy-1536x1152",
+      "input": "inputs/quadrants.png",
+      "width": 1536,
+      "height": 1152,
+      "sha256": "0320722d88be0b6eee545ebba36ce756269652c1eb86e6edeb520ce6a8f4411b",
+      "purpose": "PNG decoding and grayscale normalization smoke test"
+    }
+  ]
+}

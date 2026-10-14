@@ -60,6 +60,26 @@
 
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/segmentationControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            app:layout_constraintTop_toBottomOf="@id/linearLayout">
+            <TextView
+                android:id="@+id/segmentationStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="8dp"
+                android:visibility="gone" />
+            <Button
+                android:id="@+id/cancelSegmentationBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Отменить разметку"
+                android:visibility="gone" />
+        </LinearLayout>
+
         <!-- RecyclerView для истории предиктов -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/historyRecyclerView"
@@ -67,7 +87,7 @@
             android:layout_height="0dp"
             android:layout_marginVertical="10dp"
             app:layout_constraintBottom_toTopOf="@+id/moreInfoButton"
-            app:layout_constraintTop_toBottomOf="@+id/linearLayout" />
+            app:layout_constraintTop_toBottomOf="@+id/segmentationControls" />
 
         <Button
             android:id="@+id/moreInfoButton"

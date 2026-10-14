@@ -17,7 +17,7 @@ class PredictionHistoryRepositoryImpl
     }
 
     override suspend fun getAllSavedPredictions(context: Context): List<PredictionHistoryItem> {
-        val directories = getAllPredictionDirectories()
+        val directories = getAllPredictionDirectories(context)
         val historyItems = mutableListOf<PredictionHistoryItem>()
 
         for (directory in directories) {
@@ -31,12 +31,13 @@ class PredictionHistoryRepositoryImpl
         return historyItems.sortedByDescending { it.timestamp }
     }
 
-    private fun getAllPredictionDirectories(): List<File> {
+    private fun getAllPredictionDirectories(context: Context): List<File> {
         val picturesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
         val unetClassDir = File(picturesDir, "UnetClass")
-        if (!unetClassDir.exists()) return emptyList()
-
-        return unetClassDir.listFiles { file -> file.isDirectory }?.toList() ?: emptyList()
+        val roots = listOfNotNull(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)?.let { File(it, "UnetClass") }, unetClassDir)
+        return roots.flatMap { root ->
+            runCatching { root.listFiles { file -> file.isDirectory && !file.name.startsWith(".") }?.toList().orEmpty() }.getOrDefault(emptyList())
+        }.distinctBy { it.absolutePath }
     }
 
     private fun isPredictionDirectoryValid(directory: File): Boolean {
@@ -97,7 +98,8 @@ class PredictionHistoryRepositoryImpl
         } else null
 
         // Извлекаем временную метку из имени папки
-        val timestamp = directory.name
+        val createdAt = runCatching { JSONObject(metadataFile.readText()).optLong("createdAtMs", 0) }.getOrDefault(0)
+        val timestamp = if (createdAt > 0) java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date(createdAt)) else directory.name
         val outputPath = directory.absolutePath
 
         // Получаем размерности изображения
