@@ -2,9 +2,9 @@ name: Android CI / Unit Tests
 
 on:
   push:
-    branches: [ "main", "master", "develop", "application" ]
+    branches: [ "main", "master", "dev", "develop", "application" ]
   pull_request:
-    branches: [ "main", "master", "develop", "application" ]
+    branches: [ "main", "master", "dev", "develop", "application" ]
   workflow_dispatch:
 
 jobs:
@@ -29,7 +29,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run all unit tests
-        run: ./gradlew test
+        run: ./gradlew test testDebugUnitTest
 
       - name: Upload Test Reports
         if: always()
