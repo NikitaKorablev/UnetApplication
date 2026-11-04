@@ -11,12 +11,14 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import ru.unet_app.datastore.segmentation.FileSegmentationResultStore
 import ru.unet_app.datastore.segmentation.FileTaskRepository
 import ru.unet_app.datastore.segmentation.RegionImageSourceFactory
+import ru.unet_app.datastore.data.ResultMetadataReader
 import ru.unet_app.segmentation.domain.Backend
 import ru.unet_app.segmentation.domain.Dimensions
 import ru.unet_app.segmentation.domain.Region
@@ -91,6 +93,12 @@ class SegmentationAndroidIntegrationTest {
             ) { _, _ -> }
 
             output = File(store.publish(id))
+            assertTrue(ResultMetadataReader.isPending(output))
+            assertNull(ResultMetadataReader.read(output))
+            store.cleanup(id)
+            store.finalizeTiming(id, 1250)
+            assertFalse(ResultMetadataReader.isPending(output))
+            assertEquals(1250L, requireNotNull(ResultMetadataReader.read(output)).processingTimeMs)
             CLASS_NAMES.forEach { className ->
                 val file = File(output, "${className}_prediction.png")
                 assertTrue(file.isFile)
@@ -101,7 +109,10 @@ class SegmentationAndroidIntegrationTest {
                 }
             }
             val metadata = JSONObject(File(output, "metadata.json").readText())
-            assertEquals(2, metadata.getInt("schemaVersion"))
+            assertEquals(3, metadata.getInt("schemaVersion"))
+            assertTrue(metadata.getBoolean("complete"))
+            assertEquals(1250L, metadata.getLong("totalTimeMs"))
+            assertEquals(12L, metadata.getLong("executionTimeMs"))
             assertEquals("PYTORCH", metadata.getString("backend"))
             assertEquals(0.5, metadata.getDouble("threshold"), 0.0)
         } finally {

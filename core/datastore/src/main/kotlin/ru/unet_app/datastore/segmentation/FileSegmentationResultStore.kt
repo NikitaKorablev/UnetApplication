@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.*
 import android.os.Environment
 import android.os.SystemClock
+import android.util.AtomicFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -11,6 +12,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import ru.unet_app.model.TransparencyState
+import ru.unet_app.datastore.data.ResultMetadataReader
 import ru.unet_app.segmentation.domain.*
 import ru.unet_app.segmentation.domain.Region
 import java.io.File
@@ -72,6 +74,7 @@ class FileSegmentationResultStore @Inject constructor(
             check(mkdirs()) {
                 "Не удалось создать каталог результата"
             }
+            check(File(this, ResultMetadataReader.INCOMPLETE_MARKER).createNewFile())
         }
         Unit
     }
@@ -176,6 +179,31 @@ class FileSegmentationResultStore @Inject constructor(
         Unit
     }
 
+    override suspend fun finalizeTiming(id: String, totalTimeMs: Long) = withContext(Dispatchers.IO) {
+        require(totalTimeMs >= 0)
+        val destination = File(resultRoot(), validId(id))
+        check(ResultMetadataReader.isPending(destination)) { "Result is not awaiting timing finalization" }
+        val file = AtomicFile(File(destination, "metadata.json"))
+        val json = JSONObject(file.openRead().bufferedReader().use { it.readText() })
+        check(json.getInt("schemaVersion") == 3 && json.getString("taskId") == id)
+        check(!json.getBoolean("complete")) { "Result timing is already finalized" }
+        json.put("totalTimeMs", totalTimeMs)
+        json.put("totalTimeMeasurement", "controllerStartThroughPublicationAndCleanup")
+        json.put("complete", true)
+        val stream = file.startWrite()
+        try {
+            stream.write(json.toString().toByteArray(Charsets.UTF_8))
+            file.finishWrite(stream)
+        } catch (failure: Exception) {
+            file.failWrite(stream)
+            throw failure
+        }
+        // Kept across rename and atomic metadata replacement, including process death.
+        check(File(destination, ResultMetadataReader.INCOMPLETE_MARKER).delete()) {
+            "Не удалось завершить публикацию результата"
+        }
+    }
+
     private fun saveMetadata(
         taskId: String,
         width: Int,
@@ -183,15 +211,15 @@ class FileSegmentationResultStore @Inject constructor(
         startTime: Long,
         metadata: RunMetadata,
     ) {
+        val assemblyTimeMs = (SystemClock.elapsedRealtime() - startTime).coerceAtLeast(0)
         val json = JSONObject().apply {
-            put("schemaVersion", 2)
+            put("schemaVersion", 3)
+            put("complete", false)
             put("taskId", taskId)
             put("width", width)
             put("height", height)
             put("executionTimeMs", metadata.inferenceMs)
-            put("totalTimeMs",
-                metadata.elapsedMs + SystemClock.elapsedRealtime() - startTime)
-            put("assemblyTimeMs", SystemClock.elapsedRealtime() - startTime)
+            put("assemblyTimeMs", assemblyTimeMs)
             put("memoryUsageBytes", metadata.peakJavaHeapBytes)
             put("memoryMeasurement", "sampledJavaHeapPeakDuringSegmentation")
             put("backend", metadata.backend.name)

@@ -128,6 +128,8 @@ class RunSegmentationTaskTest {
                 onProgress(1, 1)
             }
             override suspend fun publish(id: String): String = error("Runner must not publish")
+            override suspend fun finalizeTiming(id: String, totalTimeMs: Long) =
+                error("Runner must not finalize timing")
             override suspend fun cleanup(id: String) = Unit
         }
         val runner = RunSegmentationTask(

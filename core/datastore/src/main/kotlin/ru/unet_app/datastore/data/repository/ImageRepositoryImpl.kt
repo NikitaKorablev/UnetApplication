@@ -6,6 +6,7 @@ import android.os.Environment
 import android.util.Log
 import ru.unet_app.datastore.domain.repository.ImageRepository
 import ru.unet_app.model.InferenceMetadata
+import ru.unet_app.datastore.data.ResultMetadataReader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONObject
 import java.io.File
@@ -54,13 +55,15 @@ class ImageRepositoryImpl @Inject constructor(
                 Log.d("ImageRepositoryImpl", "Directory did not exist. Created: $created")
             }
 
-            val json = JSONObject().apply {
+            val file = File(directory, "metadata.json")
+            // Preserve diagnostic metrics and schema fields when saving an existing result.
+            val json = (if (file.exists()) JSONObject(file.readText()) else JSONObject()).apply {
                 put("width", metadata.width)
                 put("height", metadata.height)
                 put("executionTimeMs", metadata.executionTimeMs)
+                put("totalTimeMs", metadata.totalTimeMs)
                 put("memoryUsageBytes", metadata.memoryUsageBytes)
             }
-            val file = File(directory, "metadata.json")
             file.writeText(json.toString())
             Log.d("ImageRepositoryImpl", "Metadata saved successfully to: ${file.absolutePath}")
             true
@@ -78,14 +81,8 @@ class ImageRepositoryImpl @Inject constructor(
         }
 
         return try {
-            val json = JSONObject(file.readText())
             Log.d("ImageRepositoryImpl", "Metadata loaded from: ${file.absolutePath}")
-            InferenceMetadata(
-                width = json.getInt("width"),
-                height = json.getInt("height"),
-                executionTimeMs = json.getLong("executionTimeMs"),
-                memoryUsageBytes = json.getLong("memoryUsageBytes")
-            )
+            ResultMetadataReader.read(directory)
         } catch (e: Exception) {
             Log.e("ImageRepositoryImpl", "Error loading metadata: ${e.message}", e)
             null

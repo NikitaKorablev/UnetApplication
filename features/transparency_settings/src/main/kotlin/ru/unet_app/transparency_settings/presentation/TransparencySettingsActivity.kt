@@ -7,6 +7,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import ru.unet_app.model.PredictedClasses
+import ru.unet_app.model.processingTimeText
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -95,7 +96,7 @@ class TransparencySettingsActivity : AppCompatActivity() {
             viewModel.metadata.collect { metadata ->
                 metadata?.let {
                     binding.resolutionText.text = "Разрешение: ${it.width} x ${it.height}"
-                    binding.executionTimeText.text = "Время выполнения: ${it.executionTimeMs} мс"
+                    binding.executionTimeText.text = processingTimeText(it.processingTimeMs)
                     val memoryMB = it.memoryUsageBytes / (1024 * 1024)
                     binding.memoryUsageText.text = "Использование памяти: $memoryMB МБ"
                 }

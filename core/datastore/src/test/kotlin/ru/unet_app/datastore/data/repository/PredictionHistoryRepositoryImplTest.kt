@@ -8,11 +8,13 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import ru.unet_app.model.ClassNames
 import ru.unet_app.model.InferenceMetadata
+import ru.unet_app.datastore.data.ResultMetadataReader
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -87,8 +89,34 @@ class PredictionHistoryRepositoryImplTest {
 
         assertEquals(1, results.size)
         val item = results[0]
-        assertEquals(0L, item.executionTime)
+        assertNull(item.executionTime)
         assertEquals(0L, item.memoryUsageBytes)
+    }
+
+    @Test
+    fun testHistoryUsesFullDurationIncludingZero() = runTest {
+        val baseDir = createValidPredictionDirectory()
+        val file = File(baseDir, "metadata.json")
+        val json = JSONObject(file.readText()).put("totalTimeMs", 1250)
+        file.writeText(json.toString())
+        assertEquals(1250L, repository.getAllSavedPredictions(context).single().executionTime)
+        file.writeText(json.put("totalTimeMs", 0).toString())
+        assertEquals(0L, repository.getAllSavedPredictions(context).single().executionTime)
+    }
+
+    @Test
+    fun testHistoryHidesUnfinishedResultsEvenWithMissingMetadata() = runTest {
+        val baseDir = createValidPredictionDirectory()
+        val marker = File(baseDir, ResultMetadataReader.INCOMPLETE_MARKER)
+        marker.createNewFile()
+        val file = File(baseDir, "metadata.json")
+        val original = file.readText()
+        assertEquals(0, repository.getAllSavedPredictions(context).size)
+        file.delete()
+        assertEquals(0, repository.getAllSavedPredictions(context).size)
+        file.writeText(JSONObject(original).put("schemaVersion", 3).put("complete", false).toString())
+        marker.delete()
+        assertEquals(0, repository.getAllSavedPredictions(context).size)
     }
 
     private fun createValidPredictionDirectory(): File {

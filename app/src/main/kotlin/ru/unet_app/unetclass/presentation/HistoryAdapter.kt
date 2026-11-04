@@ -67,7 +67,7 @@ class HistoryAdapter(
 
         fun bind(item: PredictionHistoryItem, isSelected: Boolean) {
             timestampTextView.text = item.timestamp
-            timeTextView.text = if (item.executionTime > 0) "${item.executionTime} ms" else "Нет данных о времени"
+            timeTextView.text = ru.unet_app.model.processingTimeText(item.executionTime)
             dimensionsTextView.text = "${item.imageWidth}x${item.imageHeight}"
 
             // Устанавливаем фон в зависимости от состояния выделения

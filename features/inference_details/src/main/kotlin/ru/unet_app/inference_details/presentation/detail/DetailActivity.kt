@@ -8,7 +8,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ru.unet_app.model.ClassNames
-import org.json.JSONObject
+import ru.unet_app.datastore.data.ResultMetadataReader
+import ru.unet_app.model.processingTimeText
 import ru.unet_app.inference_details.R
 import ru.unet_app.inference_details.presentation.fullscreen.FullscreenActivity
 import java.io.File
@@ -42,6 +43,7 @@ class DetailActivity : AppCompatActivity() {
         titleTextView = findViewById(R.id.titleTextView)
         dimensionsTextView = findViewById(R.id.dimensionsTextView)
         executionTimeTextView = findViewById(R.id.executionTimeTextView)
+        executionTimeTextView.text = processingTimeText(null)
         memoryUsageTextView = findViewById(R.id.memoryUsageTextView)
     }
 
@@ -51,17 +53,13 @@ class DetailActivity : AppCompatActivity() {
         
         if (metadataFile.exists()) {
             try {
-                val jsonText = metadataFile.readText()
-                android.util.Log.d("DetailActivity", "Metadata content: $jsonText")
-                
-                val json = JSONObject(jsonText)
-                val width = json.getInt("width")
-                val height = json.getInt("height")
-                val time = json.getLong("executionTimeMs")
-                val memory = json.getLong("memoryUsageBytes") / (1024 * 1024)
+                val metadata = ResultMetadataReader.read(File(predictionPath)) ?: return
+                val width = metadata.width
+                val height = metadata.height
+                val memory = metadata.memoryUsageBytes / (1024 * 1024)
 
                 dimensionsTextView.text = "Dimensions: ${width} x ${height}"
-                executionTimeTextView.text = "Execution Time: ${time} ms"
+                executionTimeTextView.text = processingTimeText(metadata.processingTimeMs)
                 memoryUsageTextView.text = "Memory Usage: ${memory} MB"
             } catch (e: Exception) {
                 android.util.Log.e("DetailActivity", "Error parsing metadata", e)

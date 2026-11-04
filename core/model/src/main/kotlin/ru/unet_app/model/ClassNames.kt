@@ -25,7 +25,6 @@ enum class PredictedClasses(val className: String) {
     }
 }
 
-
 object ClassNames {
     val NAMES = PredictedClasses.entries.map { it.className }
 }

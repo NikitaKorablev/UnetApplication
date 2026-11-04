@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import ru.unet_app.segmentation.domain.SegmentationResultStore
+import ru.unet_app.segmentation.domain.MonotonicClock
 import ru.unet_app.segmentation.domain.SegmentationRunner
 import ru.unet_app.segmentation.domain.SegmentationTaskRepository
 import ru.unet_app.segmentation.domain.TaskStatus
@@ -40,7 +42,10 @@ class SegmentationService : Service() {
     override fun onCreate() {
         super.onCreate()
         notifications = SegmentationNotifications(this)
-        controller = SegmentationExecutionController(repository, runner, results, modelDispatcher)
+        controller = SegmentationExecutionController(
+            repository, runner, results, modelDispatcher,
+            MonotonicClock { SystemClock.elapsedRealtime() },
+        )
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,

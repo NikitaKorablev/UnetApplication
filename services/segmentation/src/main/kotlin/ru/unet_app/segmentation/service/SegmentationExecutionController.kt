@@ -9,6 +9,7 @@ class SegmentationExecutionController(
     private val runner: SegmentationRunner,
     private val results: SegmentationResultStore,
     dispatcher: CoroutineDispatcher,
+    private val clock: MonotonicClock,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     var job: Job? = null
@@ -25,6 +26,7 @@ class SegmentationExecutionController(
             var lastWrite = 0L
             var lastStage: Stage? = null
             try {
+                val started = clock.nowMs()
                 if (repository.running(request.id)) {
                     runner.run(request) { progress ->
                         currentCoroutineContext().ensureActive()
@@ -44,6 +46,10 @@ class SegmentationExecutionController(
                         if (repository.publish(request.id) {
                             val output = results.publish(request.id)
                             results.cleanup(request.id)
+                            // Includes runner resource closure, PNGs, publication and cleanup.
+                            // Final metadata and task-state writes are outside the measurement.
+                            val totalTimeMs = (clock.nowMs() - started).coerceAtLeast(0)
+                            results.finalizeTiming(request.id, totalTimeMs)
                             output
                         }) status = TaskStatus.SUCCEEDED
                     }
