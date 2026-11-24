@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.compose.compiler)
 }
 
 android {
@@ -33,6 +34,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        compose = true
     }
     testOptions {
         unitTests {
@@ -42,8 +44,13 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.ui)
     implementation(project(":core:model"))
     implementation(project(":core:datastore"))
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
     
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)

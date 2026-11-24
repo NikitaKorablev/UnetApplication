@@ -30,7 +30,7 @@ class AppNavigationComponent: MainActivityNav {
 
     override fun toInferenceDetails(context: Context, outputPath: String) {
         val intent = Intent(context, DetailActivity::class.java).apply {
-            putExtra("prediction_path", outputPath)
+            putExtra(DetailActivity.EXTRA_PREDICTION_PATH, outputPath)
         }
         context.startActivity(intent)
     }
