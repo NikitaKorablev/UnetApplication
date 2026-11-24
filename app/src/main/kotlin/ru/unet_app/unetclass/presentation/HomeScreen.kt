@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +39,7 @@ internal fun HomeScreen(
     errorMessage: String?,
     onPickImage: () -> Unit,
     onDismissError: () -> Unit,
+    onCancelTask: () -> Unit,
 ) {
     val bitmap by viewModel.bitmap.collectAsState()
     val usePyTorch by viewModel.usePyTorch.collectAsState()
@@ -43,6 +47,7 @@ internal fun HomeScreen(
     val canSelectImage by viewModel.buttonsStateManager.selectImageButtonIsEnabled.collectAsState()
     val activeTask = busy?.active == true
     val selectedBitmap = bitmap
+    var dismissedTaskId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -138,6 +143,14 @@ internal fun HomeScreen(
                     color = UnetColors.textSecondary,
                 )
             }
+        }
+
+        busy?.takeIf { it.active || dismissedTaskId != it.request.id }?.let { task ->
+            TaskStatusPanel(
+                task = task,
+                onCancel = onCancelTask,
+                onDismiss = { dismissedTaskId = task.request.id },
+            )
         }
     }
 }

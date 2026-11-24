@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -28,8 +27,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import ru.unet_app.domain.utils.Router
 import ru.unet_app.core.ui.UnetTheme
-import ru.unet_app.segmentation.domain.TaskStatus
-import ru.unet_app.segmentation.service.displayText
 import ru.unet_app.unetclass.databinding.ActivityMainBinding
 import ru.unet_app.unetclass.presentation.viewmodel.MainViewModel
 import ru.unet_app.unetclass.utils.MainActivityNav
@@ -61,6 +58,8 @@ class MainActivity : AppCompatActivity() {
         binding.selectImageBtn.visibility = View.GONE
         binding.menuBtn.visibility = View.GONE
         binding.navigationView.visibility = View.GONE
+        binding.segmentationStatus.visibility = View.GONE
+        binding.cancelSegmentationBtn.visibility = View.GONE
         setContentView(ComposeView(this).apply {
             setContent {
                 UnetTheme {
@@ -70,6 +69,7 @@ class MainActivity : AppCompatActivity() {
                             errorMessage = composeError,
                             onPickImage = { pickImage.launch(arrayOf("image/png", "image/jpeg")) },
                             onDismissError = { composeError = null },
+                            onCancelTask = viewModel::cancelSegmentation,
                         )
                         AndroidView(
                             factory = { binding.root },
@@ -88,7 +88,6 @@ class MainActivity : AppCompatActivity() {
                 notificationsPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             else viewModel.runSegmentation()
         }
-        binding.cancelSegmentationBtn.setOnClickListener { viewModel.cancelSegmentation() }
         binding.settingsBtn.setOnClickListener { (router as MainActivityNav).toTransparencySettings(this, viewModel.lastSavedPath) }
         binding.moreInfoButton.setOnClickListener {
             viewModel.selectedHistoryItem.value?.let { (router as MainActivityNav).toInferenceDetails(this, it.outputPath) }
@@ -106,12 +105,6 @@ class MainActivity : AppCompatActivity() {
             launch { viewModel.buttonsStateManager.settingsButtonIsEnabled.collect { binding.settingsBtn.isEnabled = it } }
             launch { viewModel.buttonsStateManager.moreInfoButtonIsEnabled.collect { binding.moreInfoButton.isEnabled = it } }
             launch { viewModel.errorMessage.collect { if (it != null) composeError = it } }
-            launch { viewModel.task.collect { task ->
-                binding.segmentationStatus.text = task?.displayText().orEmpty()
-                binding.segmentationStatus.isVisible = task != null
-                binding.cancelSegmentationBtn.isVisible = task?.active == true
-                binding.cancelSegmentationBtn.isEnabled = task?.status != TaskStatus.STOPPING
-            } }
         }
     }
 }
