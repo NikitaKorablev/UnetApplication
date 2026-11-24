@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.compose.compiler)
     id("kotlin-parcelize")
 }
 
@@ -47,6 +48,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        compose = true
     }
 
     sourceSets {
@@ -57,6 +59,11 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.ui)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.activity)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
     implementation(projects.core.segmentation)
     implementation(projects.services.segmentation)
     implementation(libs.coroutines.android)
