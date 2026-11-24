@@ -16,6 +16,12 @@ import ru.unet_app.segmentation.domain.*
 import java.io.File
 import javax.inject.Inject
 
+data class HistoryScreenState(
+    val isLoading: Boolean = true,
+    val items: List<PredictionHistoryItem> = emptyList(),
+    val errorMessage: String? = null,
+)
+
 @HiltViewModel
 class MainViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -30,8 +36,8 @@ class MainViewModel @Inject constructor(
     val usePyTorch = _usePyTorch.asStateFlow()
     private var selectedUri: Uri? = null
     private var previewJob: Job? = null
-    private val _historyItems = MutableStateFlow<List<PredictionHistoryItem>>(emptyList())
-    val historyItems = _historyItems.asStateFlow()
+    private val _historyScreenState = MutableStateFlow(HistoryScreenState())
+    val historyScreenState = _historyScreenState.asStateFlow()
     private val _selectedHistoryItem = MutableStateFlow<PredictionHistoryItem?>(null)
     val selectedHistoryItem = _selectedHistoryItem.asStateFlow()
     private val _errorMessage = MutableSharedFlow<String?>(extraBufferCapacity = 1)
@@ -50,7 +56,7 @@ class MainViewModel @Inject constructor(
                     lastTerminalId = current.request.id
                     if (current.status == TaskStatus.SUCCEEDED) {
                         refreshHistory()
-                        _historyItems.value.firstOrNull {
+                        _historyScreenState.value.items.firstOrNull {
                             it.outputPath == current.outputPath
                         }?.let(::loadHistoryImage)
                     } else current.error?.let { _errorMessage.emit(it) }
@@ -124,14 +130,18 @@ class MainViewModel @Inject constructor(
     }
 
     suspend fun refreshHistory() {
+        _historyScreenState.update { it.copy(isLoading = true, errorMessage = null) }
         try {
-            _historyItems.value = withContext(Dispatchers.IO) {
+            val items = withContext(Dispatchers.IO) {
                 history.getAllSavedPredictions(context)
             }
+            _historyScreenState.value = HistoryScreenState(isLoading = false, items = items)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            _errorMessage.emit(e.message ?: "Не удалось загрузить историю")
+            _historyScreenState.update {
+                it.copy(isLoading = false, errorMessage = e.message ?: "Не удалось загрузить историю")
+            }
         }
     }
 
