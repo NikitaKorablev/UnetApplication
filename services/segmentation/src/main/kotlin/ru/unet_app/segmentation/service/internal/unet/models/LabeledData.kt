@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber") // ARGB channel values are image format constants.
+
 package ru.unet_app.segmentation.service.internal.unet.models
 
 import android.graphics.Bitmap
@@ -19,23 +21,23 @@ import ru.unet_app.segmentation.service.internal.unet.models.classes.Vesicles
 
 internal data class LabeledData(
     val mitochondria: Mitochondria,
-    val PSD: PSD,
+    val psd: PSD,
     val vesicles: Vesicles,
     val axon: Axon,
     val boundaries: Boundaries,
     val mitochondriaBoundaries: MitochondriaBoundaries
 ) {
     init {
-        require(mitochondria.height == PSD.height &&
-                mitochondria.width == PSD.width &&
-                vesicles.height == PSD.height &&
-                vesicles.width == PSD.width &&
-                axon.height == PSD.height &&
-                axon.width == PSD.width &&
-                boundaries.height == PSD.height &&
-                boundaries.width == PSD.width &&
-                mitochondriaBoundaries.height == PSD.height &&
-                mitochondriaBoundaries.width == PSD.width) {
+        require(mitochondria.height == psd.height &&
+                mitochondria.width == psd.width &&
+                vesicles.height == psd.height &&
+                vesicles.width == psd.width &&
+                axon.height == psd.height &&
+                axon.width == psd.width &&
+                boundaries.height == psd.height &&
+                boundaries.width == psd.width &&
+                mitochondriaBoundaries.height == psd.height &&
+                mitochondriaBoundaries.width == psd.width) {
             "All labels must have the same height and width."
         }
     }
@@ -43,7 +45,7 @@ internal data class LabeledData(
     val labels: List<BaseLabel>
         get() = listOf(
             mitochondria,
-            PSD,
+            psd,
             vesicles,
             axon,
             boundaries,
@@ -51,9 +53,9 @@ internal data class LabeledData(
         )
 
     val width: Int
-        get() = PSD.width
+        get() = psd.width
     val height: Int
-        get() = PSD.height
+        get() = psd.height
 
     fun unitedMask(alphas: TransparencyState = TransparencyState()): Bitmap {
         val startTime = System.currentTimeMillis()
@@ -78,7 +80,4 @@ internal data class LabeledData(
         return resultBitmap
     }
 
-    companion object {
-        private const val CLASSES_COUNT = 6
-    }
 }

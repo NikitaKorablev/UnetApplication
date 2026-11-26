@@ -33,12 +33,19 @@ class PredictionHistoryRepositoryImpl
     private fun getAllPredictionDirectories(context: Context): List<File> {
         val picturesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
         val unetClassDir = File(picturesDir, "UnetClass")
-        val roots = listOfNotNull(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)?.let { File(it, "UnetClass") }, unetClassDir)
+        val appResultsDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+            ?.let { File(it, "UnetClass") }
+        val roots = listOfNotNull(appResultsDir, unetClassDir)
         return roots.flatMap { root ->
-            runCatching { root.listFiles { file -> file.isDirectory && !file.name.startsWith(".") }?.toList().orEmpty() }.getOrDefault(emptyList())
+            runCatching {
+                root.listFiles { file -> file.isDirectory && !file.name.startsWith(".") }
+                    ?.toList()
+                    .orEmpty()
+            }.getOrDefault(emptyList())
         }.distinctBy { it.absolutePath }
     }
 
+    @Suppress("ReturnCount") // Fail-fast checks keep malformed results out of history.
     private fun isPredictionDirectoryValid(directory: File): Boolean {
         // Проверяем наличие всех необходимых файлов
         val requiredFiles = listOf("united_mask.png") +
@@ -78,6 +85,7 @@ class PredictionHistoryRepositoryImpl
         }
     }
 
+    @Suppress("ReturnCount") // Early returns represent distinct invalid or incomplete results.
     private fun createHistoryItemFromDirectory(directory: File): PredictionHistoryItem? {
         if (ResultMetadataReader.isPending(directory)) return null
         if (!isPredictionDirectoryValid(directory)) return null
@@ -88,7 +96,12 @@ class PredictionHistoryRepositoryImpl
 
         // Извлекаем временную метку из имени папки
         val createdAt = json?.optLong("createdAtMs", 0) ?: 0
-        val timestamp = if (createdAt > 0) java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault()).format(java.util.Date(createdAt)) else directory.name
+        val timestamp = if (createdAt > 0) {
+            java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.getDefault())
+                .format(java.util.Date(createdAt))
+        } else {
+            directory.name
+        }
         val outputPath = directory.absolutePath
 
         // Получаем размерности изображения

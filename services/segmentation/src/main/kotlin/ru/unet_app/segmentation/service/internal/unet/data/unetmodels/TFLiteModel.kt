@@ -9,11 +9,12 @@ import ru.unet_app.segmentation.domain.CLASS_COUNT
 import ru.unet_app.segmentation.domain.SegmentationModelSession
 import ru.unet_app.segmentation.domain.TILE_SIZE
 
+@Suppress("TooGenericExceptionCaught") // LiteRT runtime failures vary by accelerator and SDK version.
 internal class TFLiteModel(context: Context) : SegmentationModelSession {
     override val fingerprint = modelFingerprint(context, MODEL_ASSET_NAME)
     private val resources = try {
         createResources(context, Accelerator.GPU)
-    } catch (gpuError: Exception) {
+    } catch (gpuError: RuntimeException) {
         Log.w(TAG, "GPU initialization failed; using CPU", gpuError)
         createResources(context, Accelerator.CPU)
     }
@@ -46,13 +47,13 @@ internal class TFLiteModel(context: Context) : SegmentationModelSession {
         )
         val inputs = try {
             model.createInputBuffers()
-        } catch (error: Exception) {
+        } catch (error: RuntimeException) {
             model.close()
             throw error
         }
         val outputs = try {
             model.createOutputBuffers()
-        } catch (error: Exception) {
+        } catch (error: RuntimeException) {
             model.use { inputs.forEach { it.close() } }
             throw error
         }

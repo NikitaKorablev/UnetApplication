@@ -61,14 +61,16 @@ class MainActivity : ComponentActivity() {
                     mainViewModel = viewModel,
                     transparencyViewModel = transparencyViewModel,
                     errorMessage = composeError,
-                    onPickImage = { pickImage.launch(arrayOf("image/png", "image/jpeg")) },
-                    onDismissError = { composeError = null },
-                    onCancelTask = viewModel::cancelSegmentation,
-                    onRunSegmentation = ::requestSegmentation,
-                    onRefreshHistory = ::refreshHistory,
-                    onClearHistory = {
-                        Toast.makeText(this@MainActivity, "Пока не реализовано", Toast.LENGTH_SHORT).show()
-                    },
+                    actions = HomeScreenActions(
+                        onPickImage = { pickImage.launch(arrayOf("image/png", "image/jpeg")) },
+                        onDismissError = { composeError = null },
+                        onCancelTask = viewModel::cancelSegmentation,
+                        onRunSegmentation = ::requestSegmentation,
+                        onRefreshHistory = ::refreshHistory,
+                        onClearHistory = {
+                            Toast.makeText(this@MainActivity, "Пока не реализовано", Toast.LENGTH_SHORT).show()
+                        },
+                    ),
                 )
             }
         }
@@ -81,7 +83,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestSegmentation() {
-        if (Build.VERSION.SDK_INT >= 33 &&
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             notificationsPermission.launch(Manifest.permission.POST_NOTIFICATIONS)

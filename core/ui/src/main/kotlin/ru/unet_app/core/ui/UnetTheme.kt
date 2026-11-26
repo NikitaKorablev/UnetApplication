@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber") // Palette and spacing values are the design system tokens.
+
 package ru.unet_app.core.ui
 
 import androidx.compose.material3.MaterialTheme

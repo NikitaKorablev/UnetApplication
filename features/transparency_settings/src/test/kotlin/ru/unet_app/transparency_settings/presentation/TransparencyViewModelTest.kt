@@ -35,7 +35,6 @@ class TransparencyViewModelTest {
     private val viewModel = TransparencyViewModel(imageProcessor, imageRepository)
 
     private val testBitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
-    private val classMasks = PredictedClasses.entries.associateWith { testBitmap }.toMutableMap()
     private val resultPath = "/test/path"
 
     @org.junit.Before

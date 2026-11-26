@@ -8,12 +8,25 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import ru.unet_app.datastore.data.PredictionHistoryItem
 import ru.unet_app.datastore.domain.repository.PredictionHistoryRepository
-import ru.unet_app.segmentation.domain.*
+import ru.unet_app.segmentation.domain.Backend
+import ru.unet_app.segmentation.domain.LaunchResult
+import ru.unet_app.segmentation.domain.SegmentationLauncher
+import ru.unet_app.segmentation.domain.SegmentationTaskRepository
+import ru.unet_app.segmentation.domain.TaskStatus
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 
 data class HistoryScreenState(
@@ -76,7 +89,9 @@ class MainViewModel @Inject constructor(
                 val preview = withContext(Dispatchers.IO) { decodePreview(uri) }
                 _bitmap.value = preview
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (e: Exception) {
+            catch (e: IOException) {
+                _errorMessage.emit(e.message ?: "Не удалось открыть изображение")
+            } catch (e: SecurityException) {
                 _errorMessage.emit(e.message ?: "Не удалось открыть изображение")
             }
         }
@@ -95,7 +110,7 @@ class MainViewModel @Inject constructor(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (e: Exception) {
+            } catch (e: IllegalStateException) {
                 _errorMessage.emit(e.message ?: "Не удалось запустить разметку")
             }
         }
@@ -123,7 +138,9 @@ class MainViewModel @Inject constructor(
                 }
             }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (e: Exception) {
+            catch (e: IOException) {
+                _errorMessage.emit(e.message ?: "Не удалось открыть результат")
+            } catch (e: SecurityException) {
                 _errorMessage.emit(e.message ?: "Не удалось открыть результат")
             }
         }
@@ -138,7 +155,11 @@ class MainViewModel @Inject constructor(
             _historyScreenState.value = HistoryScreenState(isLoading = false, items = items)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (e: Exception) {
+        } catch (e: IOException) {
+            _historyScreenState.update {
+                it.copy(isLoading = false, errorMessage = e.message ?: "Не удалось загрузить историю")
+            }
+        } catch (e: SecurityException) {
             _historyScreenState.update {
                 it.copy(isLoading = false, errorMessage = e.message ?: "Не удалось загрузить историю")
             }
@@ -162,7 +183,7 @@ class MainViewModel @Inject constructor(
             "Не удалось прочитать изображение"
         }
         var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > PREVIEW_MAX_DIMENSION) sample *= 2
         return context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(
                 it,
@@ -172,3 +193,5 @@ class MainViewModel @Inject constructor(
         }
     }
 }
+
+private const val PREVIEW_MAX_DIMENSION = 1024

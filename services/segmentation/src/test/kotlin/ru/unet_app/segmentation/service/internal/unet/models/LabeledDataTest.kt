@@ -32,7 +32,7 @@ class LabeledDataTest {
         val labels = createLabels(256, 256)
         val labeledData = LabeledData(
             mitochondria = labels[0] as Mitochondria,
-            PSD = labels[1] as PSD,
+            psd = labels[1] as PSD,
             vesicles = labels[2] as Vesicles,
             axon = labels[3] as Axon,
             boundaries = labels[4] as Boundaries,
@@ -49,7 +49,7 @@ class LabeledDataTest {
         val labels = createLabels(100, 100)
         val labeledData = LabeledData(
             mitochondria = labels[0] as Mitochondria,
-            PSD = labels[1] as PSD,
+            psd = labels[1] as PSD,
             vesicles = labels[2] as Vesicles,
             axon = labels[3] as Axon,
             boundaries = labels[4] as Boundaries,
@@ -78,7 +78,7 @@ class LabeledDataTest {
         val exception = assertThrows(IllegalArgumentException::class.java) {
             LabeledData(
                 mitochondria = labels[0] as Mitochondria,
-                PSD = labels[1] as PSD,
+                psd = labels[1] as PSD,
                 vesicles = labels[2] as Vesicles,
                 axon = labels[3] as Axon,
                 boundaries = labels[4] as Boundaries,
@@ -94,7 +94,7 @@ class LabeledDataTest {
         val labels = createLabels(50, 50)
         val labeledData = LabeledData(
             mitochondria = labels[0] as Mitochondria,
-            PSD = labels[1] as PSD,
+            psd = labels[1] as PSD,
             vesicles = labels[2] as Vesicles,
             axon = labels[3] as Axon,
             boundaries = labels[4] as Boundaries,
@@ -113,7 +113,7 @@ class LabeledDataTest {
         val labels = createLabels(50, 50)
         val labeledData = LabeledData(
             mitochondria = labels[0] as Mitochondria,
-            PSD = labels[1] as PSD,
+            psd = labels[1] as PSD,
             vesicles = labels[2] as Vesicles,
             axon = labels[3] as Axon,
             boundaries = labels[4] as Boundaries,

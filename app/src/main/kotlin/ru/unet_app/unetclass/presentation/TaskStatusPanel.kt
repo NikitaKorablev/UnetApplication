@@ -30,21 +30,11 @@ internal fun TaskStatusPanel(
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val statusTitle = when (task.status) {
-        TaskStatus.STARTING -> "Подготовка разметки"
-        TaskStatus.RUNNING -> "Разметка выполняется"
-        TaskStatus.STOPPING -> "Остановка разметки"
-        TaskStatus.SUCCEEDED -> "Разметка завершена"
-        TaskStatus.FAILED -> "Не удалось выполнить разметку"
-        TaskStatus.CANCELLED -> "Разметка отменена"
-        TaskStatus.INTERRUPTED -> "Разметка прервана"
-    }
-
     UnetSurfaceCard(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = statusTitle,
+            text = task.status.title(),
             style = MaterialTheme.typography.titleMedium,
-            color = if (task.status == TaskStatus.FAILED || task.status == TaskStatus.INTERRUPTED) {
+            color = if (task.status.isError()) {
                 UnetColors.destructive
             } else {
                 UnetColors.textPrimary
@@ -57,54 +47,73 @@ internal fun TaskStatusPanel(
             color = UnetColors.textSecondary,
         )
 
-        if (task.active) {
-            Spacer(Modifier.height(UnetSpacing.small))
-            if (task.progress.total > 0) {
-                val progress = (task.progress.completed.toFloat() / task.progress.total)
-                    .coerceIn(0f, 1f)
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics {
-                            contentDescription = "Ход разметки"
-                            progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(progress, 0f..1f)
-                        },
-                )
-            } else {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentDescription = "Подготовка разметки" },
-                )
-            }
-            Spacer(Modifier.height(UnetSpacing.small))
-            if (task.status == TaskStatus.STOPPING) {
-                Text("Ожидание остановки…", style = MaterialTheme.typography.bodyMedium)
-            } else {
-                UnetButton(
-                    text = "Отменить разметку",
-                    onClick = onCancel,
-                    secondary = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        } else {
-            task.error?.let { error ->
-                Spacer(Modifier.height(UnetSpacing.xSmall))
-                Text(error, color = UnetColors.destructive, style = MaterialTheme.typography.bodyMedium)
-            }
-            Spacer(Modifier.height(UnetSpacing.small))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                UnetButton(
-                    text = "Закрыть",
-                    onClick = onDismiss,
-                    secondary = true,
-                )
-            }
-        }
+        if (task.active) ActiveTaskControls(task, onCancel) else CompletedTaskControls(task, onDismiss)
     }
 }
+
+@Composable
+private fun ActiveTaskControls(task: SegmentationTask, onCancel: () -> Unit) {
+    Spacer(Modifier.height(UnetSpacing.small))
+    TaskProgress(task)
+    Spacer(Modifier.height(UnetSpacing.small))
+    if (task.status == TaskStatus.STOPPING) {
+        Text("Ожидание остановки…", style = MaterialTheme.typography.bodyMedium)
+    } else {
+        UnetButton(
+            text = "Отменить разметку",
+            onClick = onCancel,
+            secondary = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun TaskProgress(task: SegmentationTask) {
+    val progress = if (task.progress.total > 0) {
+        (task.progress.completed.toFloat() / task.progress.total).coerceIn(0f, 1f)
+    } else {
+        null
+    }
+    if (progress == null) {
+        LinearProgressIndicator(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = "Подготовка разметки" },
+        )
+    } else {
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = "Ход разметки"
+                    progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(progress, 0f..1f)
+                },
+        )
+    }
+}
+
+@Composable
+private fun CompletedTaskControls(task: SegmentationTask, onDismiss: () -> Unit) {
+    task.error?.let { error ->
+        Spacer(Modifier.height(UnetSpacing.xSmall))
+        Text(error, color = UnetColors.destructive, style = MaterialTheme.typography.bodyMedium)
+    }
+    Spacer(Modifier.height(UnetSpacing.small))
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        UnetButton(text = "Закрыть", onClick = onDismiss, secondary = true)
+    }
+}
+
+private fun TaskStatus.title(): String = when (this) {
+    TaskStatus.STARTING -> "Подготовка разметки"
+    TaskStatus.RUNNING -> "Разметка выполняется"
+    TaskStatus.STOPPING -> "Остановка разметки"
+    TaskStatus.SUCCEEDED -> "Разметка завершена"
+    TaskStatus.FAILED -> "Не удалось выполнить разметку"
+    TaskStatus.CANCELLED -> "Разметка отменена"
+    TaskStatus.INTERRUPTED -> "Разметка прервана"
+}
+
+private fun TaskStatus.isError(): Boolean = this == TaskStatus.FAILED || this == TaskStatus.INTERRUPTED

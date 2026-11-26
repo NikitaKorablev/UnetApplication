@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber") // Thresholds, channel masks and shifts are grayscale pixel format constants.
+
 package ru.unet_app.segmentation.service.internal.unet.models.classes
 
 import androidx.core.graphics.createBitmap

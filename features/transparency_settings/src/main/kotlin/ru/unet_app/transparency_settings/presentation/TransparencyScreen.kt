@@ -46,7 +46,13 @@ import ru.unet_app.core.ui.UnetSurfaceCard
 import ru.unet_app.model.PredictedClasses
 import ru.unet_app.model.processingTimeText
 
+private const val PERCENT_SCALE = 100
+private const val BYTES_PER_MEGABYTE = 1024 * 1024
+private const val PREVIEW_ASPECT_RATIO = 1.4f
+private const val INLINE_PREVIEW_ASPECT_RATIO = 1.33f
+
 @Composable
+@Suppress("LongMethod") // The LazyColumn keeps screen sections in their visual order.
 fun TransparencyScreen(
     viewModel: TransparencyViewModel,
     resultPath: String,
@@ -86,7 +92,10 @@ fun TransparencyScreen(
         verticalArrangement = Arrangement.spacedBy(UnetSpacing.small),
     ) {
         item("transparency-header") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(UnetSpacing.small)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(UnetSpacing.small),
+            ) {
                 UnetButton("Назад", onBack, secondary = true)
                 Text("Прозрачность слоёв", style = MaterialTheme.typography.titleLarge)
             }
@@ -96,14 +105,22 @@ fun TransparencyScreen(
                 Text("Предпросмотр композита", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(UnetSpacing.small))
                 when {
-                    loading -> Row(Modifier.fillMaxWidth().aspectRatio(1.4f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator() }
+                    loading -> Row(
+                        Modifier.fillMaxWidth().aspectRatio(PREVIEW_ASPECT_RATIO),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) { CircularProgressIndicator() }
                     preview != null -> Image(
                         bitmap = preview!!.asImageBitmap(),
                         contentDescription = "Предпросмотр объединённой маски",
-                        modifier = Modifier.fillMaxWidth().aspectRatio(1.4f),
+                        modifier = Modifier.fillMaxWidth().aspectRatio(PREVIEW_ASPECT_RATIO),
                         contentScale = ContentScale.Fit,
                     )
-                    else -> Text("Предпросмотр недоступен", color = UnetColors.textSecondary, textAlign = TextAlign.Center)
+                    else -> Text(
+                        "Предпросмотр недоступен",
+                        color = UnetColors.textSecondary,
+                        textAlign = TextAlign.Center,
+                    )
                 }
                 if (preview != null) {
                     Spacer(Modifier.height(UnetSpacing.xSmall))
@@ -124,11 +141,16 @@ fun TransparencyScreen(
                     Column {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(type.displayName, style = MaterialTheme.typography.bodyMedium)
-                            Text("${(transparencyByClass[type]!! * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "${(transparencyByClass[type]!! * PERCENT_SCALE).toInt()}%",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
                         Slider(
                             value = transparencyByClass[type]!!,
-                            onValueChange = { value -> viewModel.updateTransparency(type, (value * 100).toInt()) },
+                            onValueChange = { value ->
+                                viewModel.updateTransparency(type, (value * PERCENT_SCALE).toInt())
+                            },
                             valueRange = 0f..1f,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -142,7 +164,7 @@ fun TransparencyScreen(
                 UnetSurfaceCard(Modifier.fillMaxWidth()) {
                     Text("Разрешение: ${it.width} × ${it.height}")
                     Text(processingTimeText(it.processingTimeMs))
-                    Text("Использование памяти: ${it.memoryUsageBytes / (1024 * 1024)} МБ")
+                    Text("Использование памяти: ${it.memoryUsageBytes / BYTES_PER_MEGABYTE} МБ")
                 }
             }
         }
@@ -174,6 +196,7 @@ fun TransparencyScreen(
 }
 
 @Composable
+@Suppress("LongMethod") // Inline controls keep the preview, layer list and actions together.
 fun TransparencyInlineControls(
     viewModel: TransparencyViewModel,
     resultPath: String,
@@ -189,7 +212,9 @@ fun TransparencyInlineControls(
 
     LaunchedEffect(resultPath) {
         viewModel.loadData(
-            bitmapPaths = ArrayList(PredictedClasses.entries.map { "${resultPath}/${it.fileName}_prediction.png" }),
+                    bitmapPaths = ArrayList(
+                        PredictedClasses.entries.map { "${resultPath}/${it.fileName}_prediction.png" },
+                    ),
             bitmapArray = null,
             resultPath = resultPath,
         )
@@ -219,7 +244,7 @@ fun TransparencyInlineControls(
             Spacer(Modifier.height(UnetSpacing.small))
             when {
                 loading -> Row(
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1.33f),
+                    modifier = Modifier.fillMaxWidth().aspectRatio(INLINE_PREVIEW_ASPECT_RATIO),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) { CircularProgressIndicator() }
@@ -228,12 +253,18 @@ fun TransparencyInlineControls(
                     contentDescription = "Объединённая маска микроснимка",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(1.33f)
+                        .aspectRatio(INLINE_PREVIEW_ASPECT_RATIO)
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable { onOpenFullscreen("${resultPath}/united_mask.png", "Объединённая маска") },
+                        .clickable {
+                            onOpenFullscreen("${resultPath}/united_mask.png", "Объединённая маска")
+                        },
                     contentScale = ContentScale.Fit,
                 )
-                else -> Text("Предпросмотр недоступен", color = UnetColors.textSecondary, textAlign = TextAlign.Center)
+                else -> Text(
+                    "Предпросмотр недоступен",
+                    color = UnetColors.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
             }
             error?.let { Text(it, color = UnetColors.destructive, style = MaterialTheme.typography.bodySmall) }
         }
@@ -251,15 +282,27 @@ fun TransparencyInlineControls(
                     ) {
                         Checkbox(
                             checked = true,
-                            onCheckedChange = { Toast.makeText(context, "Пока не реализовано", Toast.LENGTH_SHORT).show() },
+                            onCheckedChange = {
+                                Toast.makeText(context, "Пока не реализовано", Toast.LENGTH_SHORT).show()
+                            },
                         )
                         Box(Modifier.size(8.dp).clip(CircleShape).background(classColor(type)))
-                        Text(type.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Text("${(alpha * 100).toInt()}%", color = UnetColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            type.displayName,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            "${(alpha * PERCENT_SCALE).toInt()}%",
+                            color = UnetColors.textSecondary,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                     Slider(
                         value = alpha,
-                        onValueChange = { value -> viewModel.updateTransparency(type, (value * 100).toInt()) },
+                        onValueChange = { value ->
+                            viewModel.updateTransparency(type, (value * PERCENT_SCALE).toInt())
+                        },
                         valueRange = 0f..1f,
                         modifier = Modifier.fillMaxWidth(),
                     )

@@ -9,18 +9,16 @@ import ru.unet_app.segmentation.service.internal.unet.models.classes.Mitochondri
 import ru.unet_app.segmentation.service.internal.unet.models.classes.PSD
 import ru.unet_app.segmentation.service.internal.unet.models.classes.Vesicles
 
-internal class LabelFactory {
-    companion object {
-        fun getLabel(className: String, label: Array<FloatArray>): BaseLabel {
-            return when (className) {
-                PredictedClasses.MITOCHONDRIA.className -> Mitochondria(label)
-                PredictedClasses.PSD.className -> PSD(label)
-                PredictedClasses.VESICLES.className -> Vesicles(label)
-                PredictedClasses.AXON.className -> Axon(label)
-                PredictedClasses.BOUNDARIES.className -> Boundaries(label)
-                PredictedClasses.MITOCHONDRIAL_BOUNDARIES.className -> MitochondriaBoundaries(label)
-                else -> throw IllegalArgumentException("Unknown class getClassName: $className")
-            }
+internal object LabelFactory {
+    fun getLabel(className: String, label: Array<FloatArray>): BaseLabel {
+        return when (className) {
+            PredictedClasses.MITOCHONDRIA.className -> Mitochondria(label)
+            PredictedClasses.PSD.className -> PSD(label)
+            PredictedClasses.VESICLES.className -> Vesicles(label)
+            PredictedClasses.AXON.className -> Axon(label)
+            PredictedClasses.BOUNDARIES.className -> Boundaries(label)
+            PredictedClasses.MITOCHONDRIAL_BOUNDARIES.className -> MitochondriaBoundaries(label)
+            else -> throw IllegalArgumentException("Unknown class getClassName: $className")
         }
     }
 }

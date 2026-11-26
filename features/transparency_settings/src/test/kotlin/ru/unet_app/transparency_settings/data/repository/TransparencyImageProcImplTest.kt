@@ -2,7 +2,6 @@ package ru.unet_app.transparency_settings.data.repository
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -19,9 +18,6 @@ import java.util.HashMap
 class TransparencyImageProcImplTest {
 
     private val impl = TransparencyImageProcImpl()
-    private val context: android.content.Context = ApplicationProvider.getApplicationContext()
-
-
     private fun createTestBitmap(width: Int, height: Int, color: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(color)

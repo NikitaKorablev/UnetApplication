@@ -56,16 +56,12 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 internal fun HomeScreen(
     viewModel: MainViewModel,
     errorMessage: String?,
-    onPickImage: () -> Unit,
-    onDismissError: () -> Unit,
-    onCancelTask: () -> Unit,
-    onRunSegmentation: () -> Unit,
+    actions: HomeScreenActions,
     onOpenDetails: (PredictionHistoryItem) -> Unit,
-    onRefreshHistory: () -> Unit,
-    onClearHistory: () -> Unit,
 ) {
     val bitmap by viewModel.bitmap.collectAsState()
     val usePyTorch by viewModel.usePyTorch.collectAsState()
@@ -115,7 +111,11 @@ internal fun HomeScreen(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        if (isReadyForAnalysis) "Проверьте изображение и выберите модель сегментации." else "Откройте результат из списка последних анализов.",
+                        text = if (isReadyForAnalysis) {
+                            "Проверьте изображение и выберите модель сегментации."
+                        } else {
+                            "Откройте результат из списка последних анализов."
+                        },
                         color = UnetColors.textSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -145,10 +145,14 @@ internal fun HomeScreen(
                 } else {
                     Image(
                         bitmap = bitmap!!.asImageBitmap(),
-                        contentDescription = if (isReadyForAnalysis) "Предпросмотр выбранного изображения" else "Предпросмотр результата из истории",
+                        contentDescription = if (isReadyForAnalysis) {
+                            "Предпросмотр выбранного изображения"
+                        } else {
+                            "Предпросмотр результата из истории"
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1.42f)
+                            .aspectRatio(PREVIEW_ASPECT_RATIO)
                             .clip(RoundedCornerShape(10.dp))
                             .background(UnetColors.background),
                         contentScale = ContentScale.Fit,
@@ -161,7 +165,12 @@ internal fun HomeScreen(
                         color = UnetColors.textSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    UnetButton("Выбрать изображение", onPickImage, enabled = canSelectImage, modifier = Modifier.fillMaxWidth())
+                    UnetButton(
+                        "Выбрать изображение",
+                        actions.onPickImage,
+                        enabled = canSelectImage,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Spacer(Modifier.height(UnetSpacing.xSmall))
                     UnetButton(
                         "Открыть демо-снимок",
@@ -169,7 +178,11 @@ internal fun HomeScreen(
                         secondary = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Text("Не менее 256 × 256 пикселей", color = UnetColors.textTertiary, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Не менее 256 × 256 пикселей",
+                        color = UnetColors.textTertiary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 } else {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -177,10 +190,22 @@ internal fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall)) {
-                            Text(if (isReadyForAnalysis) "Микроснимок" else selectedHistoryItem?.timestamp.orEmpty(), style = MaterialTheme.typography.titleSmall)
-                            Text("${bitmap!!.width} × ${bitmap!!.height} px", color = UnetColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                if (isReadyForAnalysis) "Микроснимок" else selectedHistoryItem?.timestamp.orEmpty(),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                "${bitmap!!.width} × ${bitmap!!.height} px",
+                                color = UnetColors.textSecondary,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
-                        UnetButton("Заменить", onPickImage, enabled = canSelectImage, secondary = true)
+                        UnetButton(
+                            "Заменить",
+                            actions.onPickImage,
+                            enabled = canSelectImage,
+                            secondary = true,
+                        )
                     }
                 }
                 if (errorMessage != null) {
@@ -195,7 +220,7 @@ internal fun HomeScreen(
                     )
                     UnetButton(
                         text = "Закрыть сообщение",
-                        onClick = onDismissError,
+                        onClick = actions.onDismissError,
                         secondary = true,
                     )
                 }
@@ -204,15 +229,26 @@ internal fun HomeScreen(
 
         if (bitmap == null) {
             item(key = "privacy") {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(UnetSpacing.small)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(UnetSpacing.small),
+                ) {
                     Text("●", color = UnetColors.primary)
-                    Text("Обработка на устройстве. Изображение не отправляется в облако.", color = UnetColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Обработка на устройстве. Изображение не отправляется в облако.",
+                        color = UnetColors.textSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
             item(key = "what-next") {
                 Column(verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall)) {
                     Text("Что дальше", style = MaterialTheme.typography.titleSmall)
-                    Text("После выбора снимка вы сможете проверить его и запустить сегментацию.", color = UnetColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "После выбора снимка вы сможете проверить его и запустить сегментацию.",
+                        color = UnetColors.textSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }
@@ -255,11 +291,15 @@ internal fun HomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall)) {
                 UnetButton(
                     text = "Начать сегментацию",
-                    onClick = onRunSegmentation,
+                    onClick = actions.onRunSegmentation,
                     enabled = canRunSegmentation,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("Обработка на устройстве", color = UnetColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Обработка на устройстве",
+                    color = UnetColors.textSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
 
@@ -267,7 +307,7 @@ internal fun HomeScreen(
             item(key = "task-${currentTask.request.id}") {
                 TaskStatusPanel(
                     task = currentTask,
-                    onCancel = onCancelTask,
+                    onCancel = actions.onCancelTask,
                     onDismiss = { dismissedTaskId = currentTask.request.id },
                 )
             }
@@ -283,7 +323,7 @@ internal fun HomeScreen(
             ) {
                 Text("Последние результаты", style = MaterialTheme.typography.titleMedium)
                 TextButton(
-                    onClick = onClearHistory,
+                    onClick = actions.onClearHistory,
                     modifier = Modifier.semantics { contentDescription = "Очистить историю" },
                 ) { Text("Очистить") }
             }
@@ -305,7 +345,7 @@ internal fun HomeScreen(
                 UnetSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                     Text(message, color = UnetColors.destructive)
                     Spacer(Modifier.height(UnetSpacing.small))
-                    UnetButton("Повторить", onRefreshHistory, secondary = true)
+                    UnetButton("Повторить", actions.onRefreshHistory, secondary = true)
                 }
             }
         }
@@ -340,7 +380,9 @@ private fun HistoryItemCard(
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, bounds)
             var sampleSize = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 128) sampleSize *= 2
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > THUMBNAIL_MAX_DIMENSION) {
+                sampleSize *= 2
+            }
             BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sampleSize })
         }
     }
@@ -369,9 +411,16 @@ private fun HistoryItemCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall)) {
                 Text(item.timestamp, style = MaterialTheme.typography.titleSmall)
                 Text("Сегментация завершена", color = UnetColors.primary, style = MaterialTheme.typography.bodySmall)
-                Text("${item.imageWidth} × ${item.imageHeight} · ${processingTimeText(item.executionTime)}", color = UnetColors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "${item.imageWidth} × ${item.imageHeight} · ${processingTimeText(item.executionTime)}",
+                    color = UnetColors.textSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             Text("›", color = UnetColors.textSecondary, style = MaterialTheme.typography.titleLarge)
         }
     }
 }
+
+private const val PREVIEW_ASPECT_RATIO = 1.42f
+private const val THUMBNAIL_MAX_DIMENSION = 128

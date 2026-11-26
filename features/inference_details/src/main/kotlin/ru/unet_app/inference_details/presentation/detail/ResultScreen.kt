@@ -55,7 +55,10 @@ private data class ResultScreenState(
     val errorMessage: String? = null,
 )
 
+private const val BYTES_PER_MEGABYTE = 1024 * 1024
+
 @Composable
+@Suppress("LongMethod") // The LazyColumn declaration keeps result sections together in display order.
 fun ResultScreen(
     predictionPath: String?,
     onBack: () -> Unit,
@@ -129,10 +132,14 @@ fun ResultScreen(
 
             result.metadata?.let { metadata ->
                 item(key = "metadata") {
-                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall),
+                    ) {
                         Text("${metadata.width} × ${metadata.height} px", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "${processingTimeText(metadata.processingTimeMs)} · Память ${metadata.memoryUsageBytes / (1024 * 1024)} МБ",
+                            "${processingTimeText(metadata.processingTimeMs)} · Память " +
+                                "${metadata.memoryUsageBytes / BYTES_PER_MEGABYTE} МБ",
                             color = UnetColors.textSecondary,
                             style = MaterialTheme.typography.bodySmall,
                         )

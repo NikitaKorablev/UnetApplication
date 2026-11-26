@@ -18,6 +18,8 @@ import ru.unet_app.segmentation.domain.Stage
 import ru.unet_app.segmentation.domain.TaskRequest
 import ru.unet_app.segmentation.domain.TaskStatus
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,9 +39,15 @@ class FileTaskRepository @Inject constructor(
             if (initialized) return@withLock
             val saved = try {
                 decode(JSONObject(file.openRead().bufferedReader().use { it.readText() }))
-            } catch (_: java.io.FileNotFoundException) {
+            } catch (_: FileNotFoundException) {
                 null
-            } catch (e: Exception) {
+            } catch (e: IOException) {
+                android.util.Log.e("TaskRepository", "Cannot read task", e)
+                null
+            } catch (e: org.json.JSONException) {
+                android.util.Log.e("TaskRepository", "Invalid persisted task", e)
+                null
+            } catch (e: IllegalArgumentException) {
                 android.util.Log.e("TaskRepository", "Cannot read task", e)
                 null
             }
@@ -118,7 +126,7 @@ class FileTaskRepository @Inject constructor(
         try {
             stream.write(json.toString().toByteArray(Charsets.UTF_8))
             file.finishWrite(stream)
-        } catch (e: Exception) {
+        } catch (e: IOException) {
             file.failWrite(stream)
             throw e
         }

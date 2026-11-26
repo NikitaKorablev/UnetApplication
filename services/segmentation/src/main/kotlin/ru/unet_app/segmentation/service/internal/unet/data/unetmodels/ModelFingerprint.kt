@@ -15,8 +15,9 @@ internal fun modelFingerprint(context: Context, asset: String): String {
         }
     }
     return digest.digest().joinToString("") {
-        "%02x".format(it.toInt() and 255)
+        "%02x".format(it.toInt() and BYTE_MASK)
     }
 }
 
 private const val BUFFER_READ_SIZE = 8192
+private const val BYTE_MASK = 0xFF

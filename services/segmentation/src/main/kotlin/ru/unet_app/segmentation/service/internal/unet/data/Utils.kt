@@ -11,21 +11,17 @@ internal object Utils {
         val file = File(context.filesDir, assetName)
 
         try {
-            context.assets.open(assetName).use { `is` ->
-                FileOutputStream(file).use { os ->
-                    val buffer = ByteArray(4 * 1024)
-                    var read: Int
-                    while ((`is`.read(buffer).also { read = it }) != -1) {
-                        os.write(buffer, 0, read)
-                    }
-                    os.flush()
+            context.assets.open(assetName).use { input ->
+                FileOutputStream(file).use { output ->
+                    input.copyTo(output, bufferSize = ASSET_COPY_BUFFER_BYTES)
                 }
                 return file.absolutePath
             }
         } catch (e: IOException) {
-            Log.e("pytorchandroid", "Error process asset $assetName to file path")
-            e.printStackTrace()
+            Log.e("pytorchandroid", "Error processing asset $assetName to a file path", e)
         }
         return null
     }
+
+    private const val ASSET_COPY_BUFFER_BYTES = 4 * 1024
 }

@@ -8,15 +8,10 @@ data class TransparencyState(
     val boundaries: Float = 0.75f,
     val mitochondrialBoundaries: Float = 0.45f
 ) {
-    operator fun get(index: Int): Float = when (index) {
-        0 -> mitochondria
-        1 -> psd
-        2 -> vesicles
-        3 -> axon
-        4 -> boundaries
-        5 -> mitochondrialBoundaries
-        else -> throw IndexOutOfBoundsException("Невалидный индекс: $index")
-    }
+    operator fun get(index: Int): Float = get(
+        PredictedClasses.entries.getOrNull(index)
+            ?: throw IndexOutOfBoundsException("Невалидный индекс: $index"),
+    )
 
     operator fun get(type: PredictedClasses): Float = when (type) {
         PredictedClasses.MITOCHONDRIA -> mitochondria

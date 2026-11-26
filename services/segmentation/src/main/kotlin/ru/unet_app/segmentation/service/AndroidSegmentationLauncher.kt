@@ -7,7 +7,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import ru.unet_app.segmentation.domain.*
+import ru.unet_app.segmentation.domain.Backend
+import ru.unet_app.segmentation.domain.LaunchResult
+import ru.unet_app.segmentation.domain.SegmentationLauncher
+import ru.unet_app.segmentation.domain.SegmentationTaskRepository
+import ru.unet_app.segmentation.domain.TaskRequest
+import ru.unet_app.segmentation.domain.TaskStatus
 import java.util.UUID
 import javax.inject.Inject
 
@@ -25,13 +30,28 @@ class AndroidSegmentationLauncher @Inject constructor(
 
             ContextCompat.startForegroundService(context, intent)
             LaunchResult.Started(request.id)
-        } catch (e: Exception) {
-            val message = e.message ?: "Не удалось запустить сервис"
-            withContext(NonCancellable) {
-                repository.finish(request.id, TaskStatus.FAILED, message)
-            }
-            if (e is CancellationException) throw e
-            LaunchResult.Failed(message)
+        } catch (cancelled: CancellationException) {
+            completeFailedLaunch(request, cancelled)
+            throw cancelled
+        } catch (failure: IllegalStateException) {
+            failedLaunchResult(request, failure)
+        } catch (failure: SecurityException) {
+            failedLaunchResult(request, failure)
+        }
+    }
+
+    private suspend fun failedLaunchResult(request: TaskRequest, failure: Exception): LaunchResult.Failed {
+        completeFailedLaunch(request, failure)
+        return LaunchResult.Failed(failure.message ?: "Не удалось запустить сервис")
+    }
+
+    private suspend fun completeFailedLaunch(request: TaskRequest, failure: Exception) {
+        withContext(NonCancellable) {
+            repository.finish(
+                request.id,
+                TaskStatus.FAILED,
+                failure.message ?: "Не удалось запустить сервис",
+            )
         }
     }
 

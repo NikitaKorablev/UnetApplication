@@ -10,6 +10,7 @@ import ru.unet_app.datastore.data.ResultMetadataReader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,10 +26,14 @@ class ImageRepositoryImpl @Inject constructor(
     ): Boolean {
         return try {
             val file = File(directory, fileName)
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, file.outputStream())
-            true
-        } catch (e: Exception) {
-            e.printStackTrace()
+            file.outputStream().use { output ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, output)
+            }
+        } catch (e: IOException) {
+            Log.e("ImageRepositoryImpl", "Error saving image ${fileName}", e)
+            false
+        } catch (e: SecurityException) {
+            Log.e("ImageRepositoryImpl", "Storage access denied for ${fileName}", e)
             false
         }
     }
@@ -67,7 +72,10 @@ class ImageRepositoryImpl @Inject constructor(
             file.writeText(json.toString())
             Log.d("ImageRepositoryImpl", "Metadata saved successfully to: ${file.absolutePath}")
             true
-        } catch (e: Exception) {
+        } catch (e: IOException) {
+            Log.e("ImageRepositoryImpl", "Error saving metadata to ${directory.absolutePath}", e)
+            false
+        } catch (e: org.json.JSONException) {
             Log.e("ImageRepositoryImpl", "Error saving metadata to ${directory.absolutePath}: ${e.message}", e)
             false
         }
@@ -83,10 +91,16 @@ class ImageRepositoryImpl @Inject constructor(
         return try {
             Log.d("ImageRepositoryImpl", "Metadata loaded from: ${file.absolutePath}")
             ResultMetadataReader.read(directory)
-        } catch (e: Exception) {
+        } catch (e: IOException) {
+            Log.e("ImageRepositoryImpl", "Error loading metadata: ${e.message}", e)
+            null
+        } catch (e: org.json.JSONException) {
             Log.e("ImageRepositoryImpl", "Error loading metadata: ${e.message}", e)
             null
         }
     }
 
+    private companion object {
+        const val PNG_QUALITY = 100
+    }
 }

@@ -15,84 +15,89 @@ class RunSegmentationTask(
         val started = clock.nowMs()
         progress(Progress(Stage.PREPARING))
         sources.open(request).use { source ->
-            val size = source.dimensions
             progress(Progress(Stage.MODEL_LOADING))
             models.open(request.backend).use { model ->
-                currentCoroutineContext().ensureActive()
-
-                // Allocate backend buffers before processing.
-                model.predict(FloatArray(TILE_SIZE * TILE_SIZE))
-
-                currentCoroutineContext().ensureActive()
-                val tiles = planner.tiles(size).toList()
-                val totalTiles = tiles.size.toLong()
-                results.prepare(request.id, size)
-                var processedTiles = 0L
-                var inferenceMs = 0L
-                var smoothedTileDurationMs = 0.0
-                var peakJavaHeapBytes = memory.snapshot().heapUsed
-                for (tile in tiles) {
-
-                    currentCoroutineContext().ensureActive()
-                    val tileStart = clock.nowMs()
-                    val input = source.read(tile)
-
-                    currentCoroutineContext().ensureActive()
-                    val predictStart = clock.nowMs()
-                    val output = model.predict(input)
-                    inferenceMs += (clock.nowMs() - predictStart).coerceAtLeast(0)
-
-                    currentCoroutineContext().ensureActive()
-                    val region = planner.writeRegion(size, tile)
-                    val masks = extractMasks(output = output, tile = tile, region = region)
-                    results.writeRegion(request.id, region, masks)
-                    processedTiles++
-                    val tileMs = (clock.nowMs() - tileStart)
-                        .coerceAtLeast(1)
-                        .toDouble()
-
-                    smoothedTileDurationMs = if (processedTiles == 1L) tileMs
-                        else smoothedTileDurationMs * PREVIOUS_DURATION_WEIGHT +
-                                tileMs * CURRENT_DURATION_WEIGHT
-
-                    peakJavaHeapBytes = maxOf(peakJavaHeapBytes, memory.snapshot().heapUsed)
-                    progress(
-                        Progress(
-                            stage = Stage.SEGMENTING,
-                            completed = processedTiles,
-                            total = totalTiles,
-                            remainingMs = remainingTimeMs(
-                                processedTiles,
-                                totalTiles,
-                                smoothedTileDurationMs
-                            ),
-                        )
-                    )
-                }
-                progress(Progress(Stage.ASSEMBLING))
-                results.assemble(
-                    id = request.id,
-                    metadata = RunMetadata(
-                        dimensions = size,
-                        backend = request.backend,
-                        accelerator = model.accelerator,
-                        modelFingerprint = model.fingerprint,
-                        inferenceMs = inferenceMs,
-                        elapsedMs = clock.nowMs() - started,
-                        peakJavaHeapBytes = peakJavaHeapBytes,
-                    ),
-                ) { completed, count ->
-                    progress(Progress(
-                        stage = Stage.ASSEMBLING,
-                        completed = completed,
-                        total = count
-                    ))
-                }
+                processModel(request, source, model, started, progress)
             }
         }
         progress(Progress(Stage.SAVING))
     }
 
+    private suspend fun processModel(
+        request: TaskRequest,
+        source: ImageTileSource,
+        model: SegmentationModelSession,
+        started: Long,
+        progress: suspend (Progress) -> Unit,
+    ) {
+        currentCoroutineContext().ensureActive()
+        model.predict(FloatArray(TILE_SIZE * TILE_SIZE))
+        currentCoroutineContext().ensureActive()
+
+        val size = source.dimensions
+        val tiles = planner.tiles(size).toList()
+        results.prepare(request.id, size)
+        val metrics = processTiles(
+            TileProcessingContext(request.id, size, tiles, source, model),
+            progress,
+        )
+        progress(Progress(Stage.ASSEMBLING))
+        results.assemble(
+            id = request.id,
+            metadata = RunMetadata(
+                dimensions = size,
+                backend = request.backend,
+                accelerator = model.accelerator,
+                modelFingerprint = model.fingerprint,
+                inferenceMs = metrics.inferenceMs,
+                elapsedMs = clock.nowMs() - started,
+                peakJavaHeapBytes = metrics.peakJavaHeapBytes,
+            ),
+        ) { completed, count ->
+            progress(Progress(stage = Stage.ASSEMBLING, completed = completed, total = count))
+        }
+    }
+
+    private suspend fun processTiles(
+        context: TileProcessingContext,
+        progress: suspend (Progress) -> Unit,
+    ): ProcessingMetrics {
+        val totalTiles = context.tiles.size.toLong()
+        var processedTiles = 0L
+        var inferenceMs = 0L
+        var smoothedTileDurationMs = 0.0
+        var peakJavaHeapBytes = memory.snapshot().heapUsed
+        for (tile in context.tiles) {
+            currentCoroutineContext().ensureActive()
+            val tileStart = clock.nowMs()
+            val input = context.source.read(tile)
+            currentCoroutineContext().ensureActive()
+            val predictStart = clock.nowMs()
+            val output = context.model.predict(input)
+            inferenceMs += (clock.nowMs() - predictStart).coerceAtLeast(0)
+            currentCoroutineContext().ensureActive()
+            val region = planner.writeRegion(context.size, tile)
+            val masks = extractMasks(output = output, tile = tile, region = region)
+            results.writeRegion(context.requestId, region, masks)
+            processedTiles++
+            val tileMs = (clock.nowMs() - tileStart).coerceAtLeast(1).toDouble()
+            smoothedTileDurationMs = if (processedTiles == 1L) tileMs else {
+                smoothedTileDurationMs * PREVIOUS_DURATION_WEIGHT + tileMs * CURRENT_DURATION_WEIGHT
+            }
+            peakJavaHeapBytes = maxOf(peakJavaHeapBytes, memory.snapshot().heapUsed)
+            progress(
+                Progress(
+                    stage = Stage.SEGMENTING,
+                    completed = processedTiles,
+                    total = totalTiles,
+                    remainingMs = remainingTimeMs(processedTiles, totalTiles, smoothedTileDurationMs),
+                ),
+            )
+        }
+        return ProcessingMetrics(inferenceMs, peakJavaHeapBytes)
+    }
+
+    @Suppress("NestedBlockDepth") // Each pixel is written once for each class in the tile region.
     private fun extractMasks(
         output: FloatArray,
         tile: TilePosition,
@@ -106,7 +111,7 @@ class RunSegmentationTask(
                         (y - tile.y) * TILE_SIZE + (x - tile.x)
                     val maskIndex = (y - region.y) * region.width + (x - region.x)
                     masks[classIndex][maskIndex] =
-                        if (output[outputIndex] > 0.5f) 255.toByte()
+                        if (output[outputIndex] > MASK_THRESHOLD) 255.toByte()
                         else 0
                 }
             }
@@ -123,8 +128,22 @@ class RunSegmentationTask(
     } else null
 
     private companion object {
+        const val MASK_THRESHOLD = 0.5f
         const val PREVIOUS_DURATION_WEIGHT = 0.8
         const val CURRENT_DURATION_WEIGHT = 0.2
         const val MIN_TILES_FOR_ESTIMATE = 3
     }
+
+    private data class ProcessingMetrics(
+        val inferenceMs: Long,
+        val peakJavaHeapBytes: Long,
+    )
+
+    private data class TileProcessingContext(
+        val requestId: String,
+        val size: Dimensions,
+        val tiles: List<TilePosition>,
+        val source: ImageTileSource,
+        val model: SegmentationModelSession,
+    )
 }

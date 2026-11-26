@@ -59,6 +59,7 @@ class SegmentationService : Service() {
 
     override fun onBind(intent: Intent?) = null
 
+    @Suppress("ReturnCount") // Each early return handles a distinct Android service command.
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStartId = startId
         val id = intent?.getStringExtra(TASK_ID)
@@ -72,10 +73,15 @@ class SegmentationService : Service() {
         }
         if (intent.action != START || timedOut) return START_NOT_STICKY
 
-        try {
+        if (!startForegroundSafely(id, startId)) return START_NOT_STICKY
+        launchTask(id)
+        return START_NOT_STICKY
+    }
+
+    private fun startForegroundSafely(id: String, startId: Int): Boolean = try {
             val notification = notifications.build(repository.task.value)
-            if (Build.VERSION.SDK_INT >= 29) {
-                val serviceType = if (Build.VERSION.SDK_INT >= 35)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM)
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
                 else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
 
@@ -86,14 +92,23 @@ class SegmentationService : Service() {
                 )
             }
             else startForeground(SegmentationNotifications.ID, notification)
-        } catch (failure: Exception) {
+            true
+        } catch (failure: IllegalStateException) {
+            onForegroundStartFailure(id, startId, failure)
+            false
+        } catch (failure: SecurityException) {
+            onForegroundStartFailure(id, startId, failure)
+            false
+        }
+
+    private fun onForegroundStartFailure(id: String, startId: Int, failure: Exception) {
             lifecycle.launch {
                 repository.finish(id, TaskStatus.FAILED, failure.message)
                 stopSelfResult(startId)
             }
-            return START_NOT_STICKY
-        }
+    }
 
+    private fun launchTask(id: String) {
         lifecycle.launch {
             repository.initialize()
             if (controller.activeId == id) return@launch
@@ -106,11 +121,11 @@ class SegmentationService : Service() {
                 }
                 return@launch
             }
-            wakeLock.acquire(10 * 60 * 1000L)
+            wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
             val renewal = launch {
                 while (isActive) {
-                    delay((5 * 60 * 1000L).milliseconds)
-                    wakeLock.acquire(10 * 60 * 1000L)
+                    delay(WAKE_LOCK_RENEWAL_INTERVAL_MS.milliseconds)
+                    wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
                 }
             }
             controller.start(task.request) {
@@ -125,7 +140,6 @@ class SegmentationService : Service() {
                 }
             }
         }
-        return START_NOT_STICKY
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
@@ -149,5 +163,8 @@ class SegmentationService : Service() {
         const val START = "ru.unet_app.segmentation.START"
         const val CANCEL = "ru.unet_app.segmentation.CANCEL"
         const val TASK_ID = "segmentation_task_id"
+        private const val MILLIS_PER_MINUTE = 60_000L
+        private const val WAKE_LOCK_TIMEOUT_MS = 10 * MILLIS_PER_MINUTE
+        private const val WAKE_LOCK_RENEWAL_INTERVAL_MS = 5 * MILLIS_PER_MINUTE
     }
 }

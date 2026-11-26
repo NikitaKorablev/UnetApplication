@@ -13,15 +13,8 @@ enum class PredictedClasses(val className: String) {
     companion object {
         const val NUM_CLASSES: Int = 6
 
-        operator fun get(index: Int): PredictedClasses = when (index) {
-            0 -> MITOCHONDRIA
-            1 -> PSD
-            2 -> VESICLES
-            3 -> AXON
-            4 -> BOUNDARIES
-            5 -> MITOCHONDRIAL_BOUNDARIES
-            else -> throw IndexOutOfBoundsException("Невалидный индекс: $index")
-        }
+        operator fun get(index: Int): PredictedClasses =
+            entries.getOrNull(index) ?: throw IndexOutOfBoundsException("Невалидный индекс: $index")
     }
 }
 

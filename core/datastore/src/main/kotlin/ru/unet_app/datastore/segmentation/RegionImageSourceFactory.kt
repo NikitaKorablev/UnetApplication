@@ -1,7 +1,16 @@
+@file:Suppress("MagicNumber") // EXIF transform coordinates and grayscale weights are defined by image formats.
+
 package ru.unet_app.datastore.segmentation
 
 import android.content.Context
-import android.graphics.*
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
 import android.media.ExifInterface
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -9,11 +18,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import ru.unet_app.segmentation.domain.*
+import ru.unet_app.segmentation.domain.Dimensions
+import ru.unet_app.segmentation.domain.ImageTileSource
+import ru.unet_app.segmentation.domain.ImageSourceFactory
+import ru.unet_app.segmentation.domain.TaskRequest
+import ru.unet_app.segmentation.domain.TilePosition
+import ru.unet_app.segmentation.domain.TILE_SIZE
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 
-class RegionImageSourceFactory @Inject constructor(@ApplicationContext private val context: Context) : ImageSourceFactory {
+class RegionImageSourceFactory @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : ImageSourceFactory {
     override suspend fun open(request: TaskRequest): ImageTileSource = withContext(Dispatchers.IO) {
         val folder = File(context.filesDir, "segmentation/tasks/${request.id}").apply { mkdirs() }
         val source = File(folder, "source")
@@ -37,7 +54,13 @@ class RegionImageSourceFactory @Inject constructor(@ApplicationContext private v
         try {
             val orientation = ExifInterface(source.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)
             RegionSource(decoder, orientation)
-        } catch (e: Exception) { decoder.recycle(); throw e }
+        } catch (e: IOException) {
+            decoder.recycle()
+            throw e
+        } catch (e: IllegalArgumentException) {
+            decoder.recycle()
+            throw e
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -62,15 +85,26 @@ class RegionImageSourceFactory @Inject constructor(@ApplicationContext private v
         private val inverse = Matrix().also { check(transform.invert(it)) }
         override suspend fun read(tile: TilePosition): FloatArray = withContext(Dispatchers.IO) {
             currentCoroutineContext().ensureActive()
-            val raw = RectF(tile.x.toFloat(), tile.y.toFloat(), (tile.x + TILE_SIZE).toFloat(), (tile.y + TILE_SIZE).toFloat())
+            val raw = RectF(
+                tile.x.toFloat(),
+                tile.y.toFloat(),
+                (tile.x + TILE_SIZE).toFloat(),
+                (tile.y + TILE_SIZE).toFloat(),
+            )
             inverse.mapRect(raw)
             val rect = Rect(kotlin.math.round(raw.left).toInt(), kotlin.math.round(raw.top).toInt(),
                 kotlin.math.round(raw.right).toInt(), kotlin.math.round(raw.bottom).toInt())
-            val bitmap = decoder.decodeRegion(rect, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })
+            val bitmap = decoder.decodeRegion(
+                rect,
+                BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 },
+            )
                 ?: error("Ошибка декодирования тайла")
             val upright = Bitmap.createBitmap(TILE_SIZE, TILE_SIZE, Bitmap.Config.ARGB_8888)
             try {
-                val local = Matrix(transform).apply { preTranslate(rect.left.toFloat(), rect.top.toFloat()); postTranslate(-tile.x.toFloat(), -tile.y.toFloat()) }
+                val local = Matrix(transform).apply {
+                    preTranslate(rect.left.toFloat(), rect.top.toFloat())
+                    postTranslate(-tile.x.toFloat(), -tile.y.toFloat())
+                }
                 Canvas(upright).drawBitmap(bitmap, local, Paint())
                 val pixels = IntArray(TILE_SIZE * TILE_SIZE)
                 upright.getPixels(pixels, 0, TILE_SIZE, 0, 0, TILE_SIZE, TILE_SIZE)

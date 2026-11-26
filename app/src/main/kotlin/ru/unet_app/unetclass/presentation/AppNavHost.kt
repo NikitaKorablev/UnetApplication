@@ -19,12 +19,7 @@ internal fun AppNavHost(
     mainViewModel: MainViewModel,
     transparencyViewModel: TransparencyViewModel,
     errorMessage: String?,
-    onPickImage: () -> Unit,
-    onDismissError: () -> Unit,
-    onCancelTask: () -> Unit,
-    onRunSegmentation: () -> Unit,
-    onRefreshHistory: () -> Unit,
-    onClearHistory: () -> Unit,
+    actions: HomeScreenActions,
 ) {
     val backStack = rememberSaveable { mutableStateListOf(encode("home")) }
     val saveableStateHolder = rememberSaveableStateHolder()
@@ -40,16 +35,11 @@ internal fun AppNavHost(
             "home" -> HomeScreen(
                 viewModel = mainViewModel,
                 errorMessage = errorMessage,
-                onPickImage = onPickImage,
-                onDismissError = onDismissError,
-                onCancelTask = onCancelTask,
-                onRunSegmentation = onRunSegmentation,
+                actions = actions,
                 onOpenDetails = { item: PredictionHistoryItem ->
                     mainViewModel.loadHistoryImage(item)
                     backStack.add(encode("result", item.outputPath))
                 },
-                onRefreshHistory = onRefreshHistory,
-                onClearHistory = onClearHistory,
             )
             "result" -> ResultScreen(
                 predictionPath = route.getOrNull(1),

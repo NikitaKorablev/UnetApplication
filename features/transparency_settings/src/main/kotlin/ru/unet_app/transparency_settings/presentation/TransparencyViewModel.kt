@@ -22,8 +22,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.collections.mapIndexed
+
+private const val PREVIEW_DEBOUNCE_MS = 250L
+private const val PERCENT_SCALE = 100f
+private const val MAX_FILENAME_ATTEMPTS = 10_000
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -54,7 +59,7 @@ class TransparencyViewModel @Inject constructor(
 
     init {
         _transparencyState
-            .debounce(250)
+            .debounce(PREVIEW_DEBOUNCE_MS)
             .onEach { state ->
                 if (classMasks.isNotEmpty()) {
                     runCatching { withContext(Dispatchers.Default) { renderPreview(state) } }
@@ -117,7 +122,7 @@ class TransparencyViewModel @Inject constructor(
     }
 
     fun updateTransparency(type: PredictedClasses, value: Int) {
-        val floatValue = value / 100f
+        val floatValue = value / PERCENT_SCALE
         _transparencyState.update { current ->
             when (type) {
                 PredictedClasses.MITOCHONDRIA -> current.copy(mitochondria = floatValue)
@@ -148,7 +153,13 @@ class TransparencyViewModel @Inject constructor(
         _error.value = null
         return try {
             withContext(Dispatchers.IO) { save(withContext(Dispatchers.Default) { getPreviewImage() }) }
-        } catch (error: Exception) {
+        } catch (error: IOException) {
+            _error.value = error.message ?: "Не удалось сохранить композит"
+            false
+        } catch (error: IllegalStateException) {
+            _error.value = error.message ?: "Не удалось сохранить композит"
+            false
+        } catch (error: IllegalArgumentException) {
             _error.value = error.message ?: "Не удалось сохранить композит"
             false
         } finally {
@@ -176,7 +187,7 @@ class TransparencyViewModel @Inject constructor(
         do {
             fileName = "united_mask_${counter}.png"
             counter++
-        } while (File(path, fileName).exists() && counter < 10000) // Защита от бесконечного цикла
+        } while (File(path, fileName).exists() && counter < MAX_FILENAME_ATTEMPTS)
 
         return fileName
     }

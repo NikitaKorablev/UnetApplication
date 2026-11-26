@@ -6,6 +6,8 @@ import java.io.File
 
 /** Reads both legacy metadata and results whose timing is finalized after publication. */
 object ResultMetadataReader {
+    private const val LEGACY_SCHEMA_VERSION = 3
+    private const val DEFAULT_SCHEMA_VERSION = 0
     const val INCOMPLETE_MARKER = ".timing-incomplete"
 
     fun isPending(directory: File): Boolean = File(directory, INCOMPLETE_MARKER).exists()
@@ -15,7 +17,8 @@ object ResultMetadataReader {
     }.getOrNull()
 
     fun isReady(json: JSONObject): Boolean =
-        json.optInt("schemaVersion", 0) < 3 || json.opt("complete") == true
+        json.optInt("schemaVersion", DEFAULT_SCHEMA_VERSION) < LEGACY_SCHEMA_VERSION ||
+            json.opt("complete") == true
 
     fun read(directory: File): InferenceMetadata? =
         if (isPending(directory)) null else readJson(directory)?.let(::decode)

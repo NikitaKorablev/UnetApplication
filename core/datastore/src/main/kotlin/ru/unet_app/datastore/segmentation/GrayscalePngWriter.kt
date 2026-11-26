@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber") // Numeric values in this writer are PNG format and zlib constants.
+
 package ru.unet_app.datastore.segmentation
 
 import java.io.DataOutputStream

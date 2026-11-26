@@ -9,7 +9,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import ru.unet_app.segmentation.domain.*
+import ru.unet_app.segmentation.domain.Backend
+import ru.unet_app.segmentation.domain.Dimensions
+import ru.unet_app.segmentation.domain.MonotonicClock
+import ru.unet_app.segmentation.domain.Progress
+import ru.unet_app.segmentation.domain.RunMetadata
+import ru.unet_app.segmentation.domain.SegmentationResultStore
+import ru.unet_app.segmentation.domain.SegmentationRunner
+import ru.unet_app.segmentation.domain.SegmentationTask
+import ru.unet_app.segmentation.domain.SegmentationTaskRepository
+import ru.unet_app.segmentation.domain.Stage
+import ru.unet_app.segmentation.domain.TaskRequest
+import ru.unet_app.segmentation.domain.TaskStatus
 
 class SegmentationExecutionControllerTest {
     @Test

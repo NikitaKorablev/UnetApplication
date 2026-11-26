@@ -1,18 +1,29 @@
 package ru.unet_app.segmentation.service
 
-import android.app.*
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import ru.unet_app.segmentation.domain.*
+import ru.unet_app.segmentation.domain.SegmentationTask
+import ru.unet_app.segmentation.domain.Stage
+import ru.unet_app.segmentation.domain.TaskStatus
+
+private const val MILLIS_PER_SECOND = 1000L
+private const val MILLIS_ROUND_UP = MILLIS_PER_SECOND - 1
 
 fun SegmentationTask.displayText(): String {
-    if (status == TaskStatus.STOPPING) return "Остановка…"
-    if (status == TaskStatus.SUCCEEDED) return "Разметка завершена"
-    if (status == TaskStatus.CANCELLED) return "Разметка отменена"
-    if (status == TaskStatus.FAILED || status == TaskStatus.INTERRUPTED)
-        return error ?: "Обработка прервана"
+    val terminalText = when (status) {
+        TaskStatus.STOPPING -> "Остановка…"
+        TaskStatus.SUCCEEDED -> "Разметка завершена"
+        TaskStatus.CANCELLED -> "Разметка отменена"
+        TaskStatus.FAILED, TaskStatus.INTERRUPTED -> error ?: "Обработка прервана"
+        else -> null
+    }
+    if (terminalText != null) return terminalText
     val stage = when (progress.stage) {
         Stage.PREPARING -> "Подготовка изображения"
         Stage.MODEL_LOADING -> "Загрузка модели"
@@ -20,14 +31,17 @@ fun SegmentationTask.displayText(): String {
         Stage.ASSEMBLING -> "Сборка масок: ${progress.completed}/${progress.total} строк"
         Stage.SAVING -> "Сохранение результата"
     }
-    return stage + (progress.remainingMs?.let { " · ещё ≈${(it + 999) / 1000} с инференса" } ?: "")
+    val remainingText = progress.remainingMs?.let {
+        " · ещё ≈${(it + MILLIS_ROUND_UP) / MILLIS_PER_SECOND} с инференса"
+    }.orEmpty()
+    return stage + remainingText
 }
 
 internal class SegmentationNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
     init {
-        if (Build.VERSION.SDK_INT >= 26) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL,
                 "Разметка изображений",
@@ -77,10 +91,13 @@ internal class SegmentationNotifications(private val context: Context) {
                     pendingIntent
                 )
             }
-            val progress = if (task.progress.total > 0)
-                    (100 * task.progress.completed / task.progress.total).toInt() else 0
+            val progress = if (task.progress.total > 0) {
+                (PERCENT_SCALE * task.progress.completed / task.progress.total).toInt()
+            } else {
+                0
+            }
 
-            builder.setProgress(100, progress, task.progress.total <= 0)
+            builder.setProgress(PERCENT_SCALE, progress, task.progress.total <= 0)
         } else if (task != null) builder.setAutoCancel(true)
 
         return builder.build()
@@ -92,7 +109,8 @@ internal class SegmentationNotifications(private val context: Context) {
     }
 
     companion object {
-        const val ID = 7301;
+        const val ID = 7301
         private const val CHANNEL = "segmentation"
+        private const val PERCENT_SCALE = 100
     }
 }

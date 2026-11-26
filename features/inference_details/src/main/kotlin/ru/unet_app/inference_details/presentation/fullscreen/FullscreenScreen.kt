@@ -29,6 +29,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private const val MIN_IMAGE_SCALE = 1f
+private const val MAX_IMAGE_SCALE = 6f
+private const val MAX_DECODED_DIMENSION = 4096
+
 @Composable
 fun FullscreenScreen(imagePath: String, imageName: String, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
@@ -38,7 +42,7 @@ fun FullscreenScreen(imagePath: String, imageName: String, onBack: () -> Unit) {
     var offsetX by remember(imagePath) { mutableStateOf(0f) }
     var offsetY by remember(imagePath) { mutableStateOf(0f) }
     val gestureState = rememberTransformableState { zoomChange, panChange, _ ->
-        scale = (scale * zoomChange).coerceIn(1f, 6f)
+        scale = (scale * zoomChange).coerceIn(MIN_IMAGE_SCALE, MAX_IMAGE_SCALE)
         offsetX += panChange.x
         offsetY += panChange.y
     }
@@ -81,7 +85,9 @@ private fun decodeImage(file: File): Bitmap {
     BitmapFactory.decodeFile(file.absolutePath, bounds)
     require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Не удалось прочитать изображение" }
     var sampleSize = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 4096) sampleSize *= 2
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > MAX_DECODED_DIMENSION) {
+        sampleSize *= 2
+    }
     return BitmapFactory.decodeFile(
         file.absolutePath,
         BitmapFactory.Options().apply { inSampleSize = sampleSize },

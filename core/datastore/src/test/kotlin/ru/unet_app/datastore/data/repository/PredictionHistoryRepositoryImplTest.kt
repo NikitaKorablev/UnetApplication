@@ -49,7 +49,8 @@ class PredictionHistoryRepositoryImplTest {
 
     @Test
     fun testInvalidDirectoryMissingFiles() = runTest {
-        val baseDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "UnetClass/invalid_dir")
+        val pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+        val baseDir = File(pictures, "UnetClass/invalid_dir")
         baseDir.mkdirs()
         File(baseDir, "united_mask.png").createNewFile()
 
@@ -62,7 +63,8 @@ class PredictionHistoryRepositoryImplTest {
 
     @Test
     fun testInvalidDirectoryDimensionMismatch() = runTest {
-        val baseDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "UnetClass/mismatch_dir")
+        val pictures = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+        val baseDir = File(pictures, "UnetClass/mismatch_dir")
         baseDir.mkdirs()
         
         createTestImage(File(baseDir, "united_mask.png"), 256, 256)

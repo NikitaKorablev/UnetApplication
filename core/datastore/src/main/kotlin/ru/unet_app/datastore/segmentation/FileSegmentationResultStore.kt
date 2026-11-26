@@ -1,7 +1,14 @@
+@file:Suppress("MagicNumber") // Pixel formats, channel ranges and blending weights are format constants.
+
 package ru.unet_app.datastore.segmentation
 
 import android.content.Context
-import android.graphics.*
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.os.Environment
 import android.os.SystemClock
 import android.util.AtomicFile
@@ -13,15 +20,21 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import ru.unet_app.model.TransparencyState
 import ru.unet_app.datastore.data.ResultMetadataReader
-import ru.unet_app.segmentation.domain.*
+import ru.unet_app.segmentation.domain.Dimensions
 import ru.unet_app.segmentation.domain.Region
+import ru.unet_app.segmentation.domain.RunMetadata
+import ru.unet_app.segmentation.domain.SegmentationResultStore
+import ru.unet_app.segmentation.domain.CLASS_COUNT
+import ru.unet_app.segmentation.domain.CLASS_NAMES
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
 import javax.inject.Inject
 import javax.inject.Singleton
 import androidx.core.graphics.createBitmap
 
 @Singleton
+@Suppress("TooManyFunctions") // This class implements the persisted result store contract.
 class FileSegmentationResultStore @Inject constructor(
     @ApplicationContext private val context: Context
 ) : SegmentationResultStore {
@@ -194,7 +207,7 @@ class FileSegmentationResultStore @Inject constructor(
         try {
             stream.write(json.toString().toByteArray(Charsets.UTF_8))
             file.finishWrite(stream)
-        } catch (failure: Exception) {
+        } catch (failure: IOException) {
             file.failWrite(stream)
             throw failure
         }

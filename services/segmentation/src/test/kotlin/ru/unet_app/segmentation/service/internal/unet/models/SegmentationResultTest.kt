@@ -44,11 +44,6 @@ class SegmentationResultTest {
             totalTimeMs = 100L,
             memoryUsageBytes = 200L
         )
-        val r2 = SegmentationResult(
-            labeledData = createMockLabeledData(),
-            totalTimeMs = 100L,
-            memoryUsageBytes = 200L
-        )
         val r3 = SegmentationResult(
             labeledData = createMockLabeledData(),
             totalTimeMs = 200L,
@@ -63,7 +58,7 @@ class SegmentationResultTest {
     private fun createMockLabeledData(): LabeledData {
         return LabeledData(
             mitochondria = Mitochondria(Array(10) { FloatArray(10) }),
-            PSD = PSD(Array(10) { FloatArray(10) }),
+            psd = PSD(Array(10) { FloatArray(10) }),
             vesicles = Vesicles(Array(10) { FloatArray(10) }),
             axon = Axon(Array(10) { FloatArray(10) }),
             boundaries = Boundaries(Array(10) { FloatArray(10) }),
