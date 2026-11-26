@@ -12,8 +12,6 @@ import java.util.Date
 import java.util.Locale
 
 
-// TODO: DEPRICATED
-
 @Deprecated(
     message = "Использовать ImageRepository"
 )

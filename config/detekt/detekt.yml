@@ -1,0 +1,19 @@
+# Blocking style and complexity rules for Detekt 1.23.8.
+style:
+  MagicNumber:
+    active: true
+    severity: error
+  WildcardImport:
+    active: true
+    severity: error
+  NewLineAtEndOfFile:
+    active: true
+    severity: error
+  MaxLineLength:
+    active: true
+    severity: error
+    maxLineLength: 120
+complexity:
+  NestedBlockDepth:
+    active: true
+    severity: error
