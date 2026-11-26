@@ -6,27 +6,26 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import ru.unet_app.core.ui.UnetTheme
-import ru.unet_app.domain.utils.Router
 import ru.unet_app.unetclass.presentation.viewmodel.MainViewModel
-import ru.unet_app.unetclass.utils.MainActivityNav
-import javax.inject.Inject
+import ru.unet_app.transparency_settings.presentation.TransparencyViewModel
 
 @AndroidEntryPoint
-class MainActivity : androidx.appcompat.app.AppCompatActivity() {
-    @Inject lateinit var router: Router
+class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
+    private val transparencyViewModel: TransparencyViewModel by viewModels()
     private var composeError by mutableStateOf<String?>(null)
 
     private val pickImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -56,34 +55,23 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(ComposeView(this).apply {
-            setContent {
-                UnetTheme {
-                    HomeScreen(
-                        viewModel = viewModel,
-                        errorMessage = composeError,
-                        onPickImage = { pickImage.launch(arrayOf("image/png", "image/jpeg")) },
-                        onDismissError = { composeError = null },
-                        onCancelTask = viewModel::cancelSegmentation,
-                        onRunSegmentation = ::requestSegmentation,
-                        onOpenSettings = {
-                            (router as MainActivityNav).toTransparencySettings(
-                                this@MainActivity,
-                                viewModel.lastSavedPath,
-                            )
-                        },
-                        onOpenDetails = { item ->
-                            viewModel.loadHistoryImage(item)
-                            (router as MainActivityNav).toInferenceDetails(this@MainActivity, item.outputPath)
-                        },
-                        onRefreshHistory = ::refreshHistory,
-                        onClearHistory = {
-                            Toast.makeText(this@MainActivity, "Пока не реализовано", Toast.LENGTH_SHORT).show()
-                        },
-                    )
-                }
+        setContent {
+            UnetTheme {
+                AppNavHost(
+                    mainViewModel = viewModel,
+                    transparencyViewModel = transparencyViewModel,
+                    errorMessage = composeError,
+                    onPickImage = { pickImage.launch(arrayOf("image/png", "image/jpeg")) },
+                    onDismissError = { composeError = null },
+                    onCancelTask = viewModel::cancelSegmentation,
+                    onRunSegmentation = ::requestSegmentation,
+                    onRefreshHistory = ::refreshHistory,
+                    onClearHistory = {
+                        Toast.makeText(this@MainActivity, "Пока не реализовано", Toast.LENGTH_SHORT).show()
+                    },
+                )
             }
-        })
+        }
         observeErrors()
     }
 

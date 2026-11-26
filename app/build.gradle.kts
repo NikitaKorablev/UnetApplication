@@ -47,7 +47,6 @@ android {
         jvmTarget = "17"
     }
     buildFeatures {
-        viewBinding = true
         compose = true
     }
 
@@ -86,10 +85,8 @@ dependencies {
 //    implementation("com.facebook.soloader:soloader:0.10.5")
 
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.activity)
-    implementation(libs.androidx.constraintlayout)
 
     // ViewModel
     implementation(libs.androidx.lifecycle.viewmodel.ktx)

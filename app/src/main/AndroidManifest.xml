@@ -28,19 +28,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <activity
-            android:name="ru.unet_app.inference_details.presentation.detail.DetailActivity"
-            android:exported="false" />
-
-        <activity
-            android:name="ru.unet_app.inference_details.presentation.fullscreen.FullscreenActivity"
-            android:exported="false"
-            android:theme="@style/Theme.AppCompat.NoActionBar" />
-
-        <activity
-            android:name="ru.unet_app.transparency_settings.presentation.TransparencySettingsActivity"
-            android:exported="false" />
     </application>
 
 </manifest>
