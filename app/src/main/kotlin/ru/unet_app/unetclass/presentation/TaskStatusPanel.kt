@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ru.unet_app.core.ui.UnetButton
+import ru.unet_app.core.ui.UnetButtonStyle
 import ru.unet_app.core.ui.UnetColors
 import ru.unet_app.core.ui.UnetSpacing
 import ru.unet_app.core.ui.UnetSurfaceCard
@@ -62,7 +63,7 @@ private fun ActiveTaskControls(task: SegmentationTask, onCancel: () -> Unit) {
         UnetButton(
             text = "Отменить разметку",
             onClick = onCancel,
-            secondary = true,
+            style = UnetButtonStyle(secondary = true),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -102,7 +103,7 @@ private fun CompletedTaskControls(task: SegmentationTask, onDismiss: () -> Unit)
     }
     Spacer(Modifier.height(UnetSpacing.small))
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        UnetButton(text = "Закрыть", onClick = onDismiss, secondary = true)
+        UnetButton(text = "Закрыть", onClick = onDismiss, style = UnetButtonStyle(secondary = true))
     }
 }
 

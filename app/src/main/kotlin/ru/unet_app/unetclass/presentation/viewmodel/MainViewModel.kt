@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,6 +46,8 @@ class MainViewModel @Inject constructor(
     val buttonsStateManager = ButtonsStateManager()
     private val _bitmap = MutableStateFlow<Bitmap?>(null)
     val bitmap = _bitmap.asStateFlow()
+    private val _fileName = MutableStateFlow<String?>(null)
+    val fileName = _fileName.asStateFlow()
     private val _usePyTorch = MutableStateFlow(false)
     val usePyTorch = _usePyTorch.asStateFlow()
     private var selectedUri: Uri? = null
@@ -86,6 +89,7 @@ class MainViewModel @Inject constructor(
         previewJob?.cancel()
         previewJob = viewModelScope.launch {
             try {
+                _fileName.value = withContext(Dispatchers.IO) { displayNameFor(uri) }
                 val preview = withContext(Dispatchers.IO) { decodePreview(uri) }
                 _bitmap.value = preview
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -131,6 +135,7 @@ class MainViewModel @Inject constructor(
         previewJob?.cancel()
         previewJob = viewModelScope.launch {
             try {
+                _fileName.value = "united_mask.png"
                 _bitmap.value = withContext(Dispatchers.IO) {
                     decodePreview(
                         Uri.fromFile(File(item.outputPath, "united_mask.png"))
@@ -173,6 +178,14 @@ class MainViewModel @Inject constructor(
             _selectedHistoryItem.value != null
         )
     }
+
+    private fun displayNameFor(uri: Uri): String? = context.contentResolver.query(
+        uri,
+        arrayOf(OpenableColumns.DISPLAY_NAME),
+        null,
+        null,
+        null,
+    )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 
     private fun decodePreview(uri: Uri): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

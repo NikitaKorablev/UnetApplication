@@ -16,11 +16,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -36,10 +37,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ru.unet_app.core.ui.UnetButton
+import ru.unet_app.core.ui.UnetButtonStyle
 import ru.unet_app.core.ui.UnetColors
 import ru.unet_app.core.ui.UnetSpacing
 import ru.unet_app.core.ui.UnetSurfaceCard
@@ -87,7 +90,10 @@ fun TransparencyScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(UnetColors.background),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(UnetColors.background)
+            .systemBarsPadding(),
         contentPadding = PaddingValues(UnetSpacing.medium),
         verticalArrangement = Arrangement.spacedBy(UnetSpacing.small),
     ) {
@@ -96,7 +102,7 @@ fun TransparencyScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(UnetSpacing.small),
             ) {
-                UnetButton("Назад", onBack, secondary = true)
+                UnetButton("Назад", onBack, style = UnetButtonStyle(secondary = true))
                 Text("Прозрачность слоёв", style = MaterialTheme.typography.titleLarge)
             }
         }
@@ -127,7 +133,7 @@ fun TransparencyScreen(
                     UnetButton(
                         "Увеличить",
                         onClick = { onOpenFullscreen("${resultPath}/united_mask.png", "Композит") },
-                        secondary = true,
+                        style = UnetButtonStyle(secondary = true),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -187,7 +193,7 @@ fun TransparencyScreen(
                 UnetButton(
                     "Экспорт результата",
                     onClick = { Toast.makeText(context, "Пока не реализовано", Toast.LENGTH_SHORT).show() },
-                    secondary = true,
+                    style = UnetButtonStyle(secondary = true),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -212,9 +218,7 @@ fun TransparencyInlineControls(
 
     LaunchedEffect(resultPath) {
         viewModel.loadData(
-                    bitmapPaths = ArrayList(
-                        PredictedClasses.entries.map { "${resultPath}/${it.fileName}_prediction.png" },
-                    ),
+            bitmapPaths = ArrayList(PredictedClasses.entries.map { "${resultPath}/${it.fileName}_prediction.png" }),
             bitmapArray = null,
             resultPath = resultPath,
         )
@@ -232,81 +236,83 @@ fun TransparencyInlineControls(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(UnetSpacing.small)) {
-        UnetSurfaceCard(Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
+        when {
+            loading -> Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(INLINE_PREVIEW_ASPECT_RATIO),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Просмотр микроснимка", style = MaterialTheme.typography.titleMedium)
-                Text("6 классов", color = UnetColors.textSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-            Spacer(Modifier.height(UnetSpacing.small))
-            when {
-                loading -> Row(
-                    modifier = Modifier.fillMaxWidth().aspectRatio(INLINE_PREVIEW_ASPECT_RATIO),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) { CircularProgressIndicator() }
-                preview != null -> Image(
-                    bitmap = preview!!.asImageBitmap(),
-                    contentDescription = "Объединённая маска микроснимка",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(INLINE_PREVIEW_ASPECT_RATIO)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable {
-                            onOpenFullscreen("${resultPath}/united_mask.png", "Объединённая маска")
-                        },
-                    contentScale = ContentScale.Fit,
-                )
-                else -> Text(
-                    "Предпросмотр недоступен",
-                    color = UnetColors.textSecondary,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            error?.let { Text(it, color = UnetColors.destructive, style = MaterialTheme.typography.bodySmall) }
+                horizontalArrangement = Arrangement.Center,
+            ) { CircularProgressIndicator() }
+            preview != null -> Image(
+                bitmap = preview!!.asImageBitmap(),
+                contentDescription = "Объединённая маска микроснимка",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(INLINE_PREVIEW_ASPECT_RATIO)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable {
+                        onOpenFullscreen("${resultPath}/united_mask.png", "Объединённая маска")
+                    },
+                contentScale = ContentScale.Fit,
+            )
+            else -> Text(
+                "Предпросмотр недоступен",
+                color = UnetColors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        error?.let { Text(it, color = UnetColors.destructive, style = MaterialTheme.typography.bodySmall) }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Слои сегментации", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "6 классов",
+                color = UnetColors.textTertiary,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
 
-        UnetSurfaceCard(Modifier.fillMaxWidth()) {
-            Text("Слои сегментации", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(UnetSpacing.xSmall))
-            PredictedClasses.entries.forEach { type ->
-                val alpha = transparencyByClass.getValue(type)
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(UnetSpacing.small),
+        PredictedClasses.entries.forEach { type ->
+            val alpha = transparencyByClass.getValue(type)
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(UnetColors.primary)
+                            .toggleable(
+                                value = true,
+                                role = Role.Checkbox,
+                                onValueChange = {
+                                    Toast.makeText(context, "Пока не реализовано", Toast.LENGTH_SHORT).show()
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Checkbox(
-                            checked = true,
-                            onCheckedChange = {
-                                Toast.makeText(context, "Пока не реализовано", Toast.LENGTH_SHORT).show()
-                            },
-                        )
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(classColor(type)))
-                        Text(
-                            type.displayName,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            "${(alpha * PERCENT_SCALE).toInt()}%",
-                            color = UnetColors.textSecondary,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        Text("✓", color = UnetColors.surface, style = MaterialTheme.typography.labelSmall)
                     }
-                    Slider(
-                        value = alpha,
-                        onValueChange = { value ->
-                            viewModel.updateTransparency(type, (value * PERCENT_SCALE).toInt())
-                        },
-                        valueRange = 0f..1f,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(classColor(type)))
+                    Text(type.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 }
+                Slider(
+                    value = alpha,
+                    onValueChange = { value ->
+                        viewModel.updateTransparency(type, (value * PERCENT_SCALE).toInt())
+                    },
+                    valueRange = 0f..1f,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
 
@@ -354,4 +360,3 @@ private val PredictedClasses.displayName: String
         PredictedClasses.AXON -> "Аксон"
         PredictedClasses.BOUNDARIES -> "Границы клеток"
     }
-

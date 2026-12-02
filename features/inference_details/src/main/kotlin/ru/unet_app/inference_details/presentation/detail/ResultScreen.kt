@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -18,7 +19,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,11 +32,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import ru.unet_app.core.ui.EmptyState
 import ru.unet_app.core.ui.UnetButton
+import ru.unet_app.core.ui.UnetButtonStyle
 import ru.unet_app.core.ui.UnetColors
 import ru.unet_app.core.ui.UnetSpacing
 import ru.unet_app.core.ui.UnetSurfaceCard
+import ru.unet_app.core.ui.UnetTextButton
 import ru.unet_app.datastore.data.ResultMetadataReader
 import ru.unet_app.model.ClassNames
 import ru.unet_app.model.InferenceMetadata
@@ -55,10 +56,8 @@ private data class ResultScreenState(
     val errorMessage: String? = null,
 )
 
-private const val BYTES_PER_MEGABYTE = 1024 * 1024
-
 @Composable
-@Suppress("LongMethod") // The LazyColumn declaration keeps result sections together in display order.
+@Suppress("LongMethod") // The LazyColumn keeps result sections in display order.
 fun ResultScreen(
     predictionPath: String?,
     onBack: () -> Unit,
@@ -90,19 +89,30 @@ fun ResultScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(UnetColors.background)
-            .padding(horizontal = UnetSpacing.medium),
-        contentPadding = PaddingValues(vertical = UnetSpacing.medium),
+            .systemBarsPadding(),
+        contentPadding = PaddingValues(
+            start = UnetSpacing.screenHorizontal,
+            end = UnetSpacing.screenHorizontal,
+            top = UnetSpacing.screenTop,
+            bottom = UnetSpacing.screenBottom,
+        ),
         verticalArrangement = Arrangement.spacedBy(UnetSpacing.small),
     ) {
         item(key = "result-header") {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall)) {
-                TextButton(onClick = onBack) {
-                    Text("‹  UNETCLASS / LAB", color = UnetColors.primary)
-                }
-                Text(
-                    "Результат анализа",
-                    style = MaterialTheme.typography.titleLarge,
+                UnetTextButton(
+                    text = "‹  UNETCLASS / LAB",
+                    onClick = onBack,
+                    color = UnetColors.primary,
                 )
+                Text("Результат анализа", style = MaterialTheme.typography.titleLarge)
+                content?.metadata?.let { metadata ->
+                    Text(
+                        "${metadata.width} × ${metadata.height} px",
+                        color = UnetColors.textTertiary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
 
@@ -130,38 +140,18 @@ fun ResultScreen(
                 }
             }
 
-            result.metadata?.let { metadata ->
-                item(key = "metadata") {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall),
-                    ) {
-                        Text("${metadata.width} × ${metadata.height} px", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "${processingTimeText(metadata.processingTimeMs)} · Память " +
-                                "${metadata.memoryUsageBytes / BYTES_PER_MEGABYTE} МБ",
-                            color = UnetColors.textSecondary,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
-
             item(key = "mask-mode") {
-                UnetSurfaceCard(Modifier.fillMaxWidth()) {
-                    Text("Отображение", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(UnetSpacing.small)) {
-                        FilterChip(
-                            selected = false,
-                            onClick = showNotImplemented,
-                            label = { Text("Оригинал") },
-                        )
-                        FilterChip(
-                            selected = true,
-                            onClick = showNotImplemented,
-                            label = { Text("Маски") },
-                        )
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(UnetSpacing.small)) {
+                    FilterChip(
+                        selected = false,
+                        onClick = showNotImplemented,
+                        label = { Text("Оригинал") },
+                    )
+                    FilterChip(
+                        selected = true,
+                        onClick = showNotImplemented,
+                        label = { Text("Маски") },
+                    )
                 }
             }
 
@@ -170,12 +160,14 @@ fun ResultScreen(
             }
 
             item(key = "available-masks") {
-                UnetSurfaceCard(Modifier.fillMaxWidth()) {
-                    Text("Доступные маски", style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall)) {
                     if (result.images.isEmpty()) {
-                        EmptyState("Маски не найдены", "В каталоге результата нет изображений для просмотра")
+                        Text(
+                            "Маски не найдены",
+                            color = UnetColors.textSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     } else {
-                        Spacer(Modifier.height(UnetSpacing.xSmall))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall)) {
                             items(result.images, key = { it.imagePath }) { image ->
                                 FilterChip(
@@ -193,18 +185,17 @@ fun ResultScreen(
             }
 
             item(key = "result-actions") {
-                Row(horizontalArrangement = Arrangement.spacedBy(UnetSpacing.small)) {
+                Column(verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall)) {
                     UnetButton(
                         "Экспорт результата",
                         onClick = showNotImplemented,
-                        secondary = true,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     UnetButton(
                         "Удалить результат",
                         onClick = showNotImplemented,
-                        secondary = true,
-                        modifier = Modifier.weight(1f),
+                        style = UnetButtonStyle(secondary = true, destructive = true),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
