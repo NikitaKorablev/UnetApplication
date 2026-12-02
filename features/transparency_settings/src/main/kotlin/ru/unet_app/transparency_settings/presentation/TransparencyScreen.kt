@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -53,6 +55,51 @@ private const val PERCENT_SCALE = 100
 private const val BYTES_PER_MEGABYTE = 1024 * 1024
 private const val PREVIEW_ASPECT_RATIO = 1.4f
 private const val INLINE_PREVIEW_ASPECT_RATIO = 1.33f
+
+private val SLIDER_ROW_HEIGHT = 24.dp
+private val SLIDER_TRACK_HEIGHT = 4.dp
+private val SLIDER_TRACK_CORNER = 2.dp
+private val SLIDER_THUMB_SIZE = 14.dp
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun CompactSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        valueRange = 0f..1f,
+        modifier = modifier.height(SLIDER_ROW_HEIGHT),
+        thumb = {
+            Box(
+                Modifier
+                    .size(SLIDER_THUMB_SIZE)
+                    .clip(CircleShape)
+                    .background(UnetColors.primary),
+            )
+        },
+        track = {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(SLIDER_TRACK_HEIGHT)
+                    .clip(RoundedCornerShape(SLIDER_TRACK_CORNER))
+                    .background(UnetColors.outline),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(value)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(SLIDER_TRACK_CORNER))
+                        .background(UnetColors.primary),
+                )
+            }
+        },
+    )
+}
 
 @Composable
 @Suppress("LongMethod") // The LazyColumn keeps screen sections in their visual order.
@@ -147,17 +194,12 @@ fun TransparencyScreen(
                     Column {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(type.displayName, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                "${(transparencyByClass[type]!! * PERCENT_SCALE).toInt()}%",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
                         }
-                        Slider(
+                        CompactSlider(
                             value = transparencyByClass[type]!!,
                             onValueChange = { value ->
                                 viewModel.updateTransparency(type, (value * PERCENT_SCALE).toInt())
                             },
-                            valueRange = 0f..1f,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -212,9 +254,7 @@ fun TransparencyInlineControls(
     val state by viewModel.transparencyState.collectAsState()
     val preview by viewModel.preview.collectAsState()
     val loading by viewModel.isLoading.collectAsState()
-    val saving by viewModel.isSaving.collectAsState()
     val error by viewModel.error.collectAsState()
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(resultPath) {
         viewModel.loadData(
@@ -305,30 +345,15 @@ fun TransparencyInlineControls(
                     Box(Modifier.size(8.dp).clip(CircleShape).background(classColor(type)))
                     Text(type.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 }
-                Slider(
+                CompactSlider(
                     value = alpha,
                     onValueChange = { value ->
                         viewModel.updateTransparency(type, (value * PERCENT_SCALE).toInt())
                     },
-                    valueRange = 0f..1f,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-
-        error?.let { Text(it, color = UnetColors.destructive) }
-        UnetButton(
-            text = if (saving) "Сохранение…" else "Сохранить композит",
-            onClick = {
-                scope.launch {
-                    if (viewModel.savePreviewImageAsync()) {
-                        Toast.makeText(context, "Композит сохранён", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            },
-            enabled = preview != null && !saving && !loading,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 

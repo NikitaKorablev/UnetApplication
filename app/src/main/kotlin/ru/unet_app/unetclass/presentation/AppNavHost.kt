@@ -44,9 +44,6 @@ internal fun AppNavHost(
             "result" -> ResultScreen(
                 predictionPath = route.getOrNull(1),
                 onBack = goBack,
-                onOpenFullscreen = { item ->
-                    backStack.add(encode("fullscreen", item.imagePath, item.imageName))
-                },
                 transparencyContent = {
                     route.getOrNull(1)?.takeIf(String::isNotBlank)?.let { path ->
                         TransparencyInlineControls(
