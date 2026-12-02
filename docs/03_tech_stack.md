@@ -1,5 +1,7 @@
 # Технологический стек и модули
 
+Обновлено: 2 декабря 2026 года (после миграции пользовательских экранов на Jetpack Compose).
+
 ## Источники конфигурации
 
 Версии взяты из `gradle/libs.versions.toml`, включённые модули — из `settings.gradle.kts`, Android-параметры приложения — из `app/build.gradle.kts`.
@@ -14,7 +16,7 @@
 | DI | Dagger Hilt 2.57.2, KSP 2.1.0-1.0.29 |
 | PyTorch Android | 2.1.0, файл `traced_model.pt` |
 | LiteRT | 2.1.3, CompiledModel, файл `tiny_unet_v3.tflite` |
-| UI | Android Views/XML, ViewBinding, ViewModel; Glide и PhotoView |
+| UI | Jetpack Compose (BOM 2025.01.00, Material 3), ViewModel, Compose compiler plugin; Glide и PhotoView объявлены в каталоге версий, но в рабочем коде не используются |
 | Проверки | JUnit 4, MockK, Robolectric, Android instrumentation |
 
 Наличие библиотеки в каталоге версий не означает её участие в рабочем пути. Например, выполнение сегментации сейчас организовано Android Service, а не WorkManager.
@@ -29,6 +31,7 @@
 | `:core:datastore` | Источники изображения, файловое состояние задания, маски, PNG-кодирование, история |
 | `:core:model` | Общие модели UI/истории, названия классов, прозрачность; также старые ImageData/Tile |
 | `:core:domain` | Общие domain-контракты, в частности навигация |
+| `:core:ui` | Тема и палитра UnetColors, типографика Inter, отступы UnetSpacing, общие компоненты UnetButton, UnetTextButton, UnetSurfaceCard |
 | `:features:inference_details` | Просмотр результатов |
 | `:features:transparency_settings` | Пересборка отображения с выбранной прозрачностью |
 
