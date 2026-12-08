@@ -7,6 +7,13 @@
 *.iml
 .gradle
 /local.properties
+
+# Release signing: never commit the key or its passwords
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml

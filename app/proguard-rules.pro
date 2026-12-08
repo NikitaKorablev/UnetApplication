@@ -138,3 +138,17 @@
 
 # Add missing rules from R8
 -dontwarn javax.annotation.Nullable
+
+# TensorFlow Lite / LiteRT Support: optional compile-time annotations and delegates
+-dontwarn com.google.auto.value.AutoValue
+-dontwarn com.google.auto.value.AutoValue$Builder
+-dontwarn org.tensorflow.lite.Delegate
+-dontwarn org.tensorflow.lite.DelegateFactory
+-dontwarn org.tensorflow.lite.**
+-dontwarn com.google.ai.edge.litert.**
+
+# LiteRT / TensorFlow Lite: JNI entry points, native peers and reflection-based
+# delegate lookup break when class or method names are obfuscated.
+-keep class org.tensorflow.lite.** { *; }
+-keep class org.tensorflow.lite.support.** { *; }
+-keep class com.google.ai.edge.litert.** { *; }
