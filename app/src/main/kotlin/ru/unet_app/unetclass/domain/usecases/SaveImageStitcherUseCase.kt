@@ -1,6 +1,7 @@
 package ru.unet_app.unetclass.domain.usecases
 
 import android.graphics.Bitmap
+import java.io.IOException
 import ru.unet_app.datastore.domain.repository.ImageRepository
 import ru.unet_app.model.ClassNames
 import ru.unet_app.model.InferenceMetadata
@@ -51,6 +52,6 @@ class SaveImageStitcherUseCase @Inject constructor(
 
         if (unitedMaskSaved && allClassMasksSaved) return lastSavedPath
 
-        throw Exception("Не удалось сохранить маски")
+        throw IOException("Не удалось сохранить маски")
     }
 }

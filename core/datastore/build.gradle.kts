@@ -43,6 +43,8 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.segmentation)
+    implementation(libs.coroutines.android)
     implementation(projects.core.model)
 
     // Dagger-Hilt

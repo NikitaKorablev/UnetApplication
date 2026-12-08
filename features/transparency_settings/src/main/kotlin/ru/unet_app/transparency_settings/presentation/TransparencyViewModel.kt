@@ -18,18 +18,26 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.collections.mapIndexed
+
+private const val PREVIEW_DEBOUNCE_MS = 250L
+private const val PERCENT_SCALE = 100f
+private const val MAX_FILENAME_ATTEMPTS = 10_000
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class TransparencyViewModel @Inject constructor(
-    val imageProcessor: TransparencyImageProcRepository,
-    val imageRepository: ImageRepository
+    private val imageProcessor: TransparencyImageProcRepository,
+    private val imageRepository: ImageRepository
 ) : ViewModel() {
-    private lateinit var outputPath: String
-    private lateinit var classMasks: Map<PredictedClasses, Bitmap>
+    private var outputPath: String? = null
+    private var classMasks: Map<PredictedClasses, Bitmap> = emptyMap()
 
     private val _transparencyState = MutableStateFlow(TransparencyState())
     val transparencyState: StateFlow<TransparencyState> = _transparencyState.asStateFlow()
@@ -37,10 +45,28 @@ class TransparencyViewModel @Inject constructor(
     private val _metadata = MutableStateFlow<InferenceMetadata?>(null)
     val metadata: StateFlow<InferenceMetadata?> = _metadata.asStateFlow()
 
+    private val _preview = MutableStateFlow<Bitmap?>(null)
+    val preview: StateFlow<Bitmap?> = _preview.asStateFlow()
+
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
+
     init {
         _transparencyState
-            .debounce(200)
-            .onEach {  }
+            .debounce(PREVIEW_DEBOUNCE_MS)
+            .onEach { state ->
+                if (classMasks.isNotEmpty()) {
+                    runCatching { withContext(Dispatchers.Default) { renderPreview(state) } }
+                        .onSuccess { _preview.value = it }
+                        .onFailure { _error.value = it.message ?: "Не удалось обновить предпросмотр" }
+                }
+            }
             .launchIn(viewModelScope)
     }
 
@@ -49,33 +75,54 @@ class TransparencyViewModel @Inject constructor(
         bitmapArray: ArrayList<Bitmap>?,
         resultPath: String,
     ) {
-        if (bitmapPaths != null) {
-            // Загружаем изображения из файлов
-            classMasks = bitmapPaths.mapIndexed { index, path ->
-                val file = File(path)
-                require(file.exists()) { "Файл изображения не найден: $path" }
-                val bitmap = BitmapFactory.decodeFile(file.absolutePath)
-                PredictedClasses.entries[index] to bitmap
-            }.toMap()
-
-            outputPath = resultPath
-        } else {
-            // Если изображения не переданы как пути, получаем как Bitmap
-            require(bitmapArray != null) { "Необходимо передать маски классов" }
-
-            classMasks = bitmapArray.mapIndexed { index, bitmap ->
-                PredictedClasses.entries[index] to bitmap
-            }.toMap()
-
-            outputPath = resultPath
-        }
-
-        // Загружаем метаданные
+        classMasks = loadMasks(bitmapPaths, bitmapArray)
+        outputPath = resultPath
         _metadata.value = imageRepository.loadMetadata(File(resultPath))
+        _isLoading.value = false
+        _error.value = null
+    }
+
+    fun loadData(
+        bitmapPaths: ArrayList<String>?,
+        bitmapArray: ArrayList<Bitmap>?,
+        resultPath: String,
+    ) {
+        _isLoading.value = true
+        _error.value = null
+        outputPath = resultPath
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    loadMasks(bitmapPaths, bitmapArray) to imageRepository.loadMetadata(File(resultPath))
+                }
+            }.onSuccess { (masks, resultMetadata) ->
+                classMasks = masks
+                _metadata.value = resultMetadata
+                _preview.value = withContext(Dispatchers.Default) { renderPreview(_transparencyState.value) }
+            }.onFailure { _error.value = it.message ?: "Не удалось загрузить результат" }
+            _isLoading.value = false
+        }
+    }
+
+    private fun loadMasks(
+        bitmapPaths: ArrayList<String>?,
+        bitmapArray: ArrayList<Bitmap>?,
+    ): Map<PredictedClasses, Bitmap> = if (bitmapPaths != null) {
+        require(bitmapPaths.size >= PredictedClasses.entries.size) { "Не найдены все маски классов" }
+        bitmapPaths.mapIndexed { index, path ->
+            val file = File(path)
+            require(file.exists()) { "Файл изображения не найден: $path" }
+            val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+                ?: error("Не удалось загрузить маску: ${file.name}")
+            PredictedClasses.entries[index] to bitmap
+        }.toMap()
+    } else {
+        require(bitmapArray != null) { "Необходимо передать маски классов" }
+        bitmapArray.mapIndexed { index, bitmap -> PredictedClasses.entries[index] to bitmap }.toMap()
     }
 
     fun updateTransparency(type: PredictedClasses, value: Int) {
-        val floatValue = value / 100f
+        val floatValue = value / PERCENT_SCALE
         _transparencyState.update { current ->
             when (type) {
                 PredictedClasses.MITOCHONDRIA -> current.copy(mitochondria = floatValue)
@@ -90,35 +137,57 @@ class TransparencyViewModel @Inject constructor(
     }
 
     fun getPreviewImage(): Bitmap {
-//        return imageProcessor.overlayMasksWithTransparency(
-//            classMasks, transparencyState.value
-//        )
-        return imageProcessor.unitedMask(
-            classMasks, transparencyState.value
-        )
+        return renderPreview(transparencyState.value)
     }
+
+    private fun renderPreview(state: ru.unet_app.model.TransparencyState): Bitmap =
+        imageProcessor.unitedMask(classMasks, state)
 
     fun savePreviewImage(): Boolean {
         val bitmap = getPreviewImage()
+        return save(bitmap)
+    }
+
+    suspend fun savePreviewImageAsync(): Boolean {
+        _isSaving.value = true
+        _error.value = null
+        return try {
+            withContext(Dispatchers.IO) { save(withContext(Dispatchers.Default) { getPreviewImage() }) }
+        } catch (error: IOException) {
+            _error.value = error.message ?: "Не удалось сохранить композит"
+            false
+        } catch (error: IllegalStateException) {
+            _error.value = error.message ?: "Не удалось сохранить композит"
+            false
+        } catch (error: IllegalArgumentException) {
+            _error.value = error.message ?: "Не удалось сохранить композит"
+            false
+        } finally {
+            _isSaving.value = false
+        }
+    }
+
+    private fun save(bitmap: Bitmap): Boolean {
+        val path = outputPath ?: return false
 
         // Генерируем уникальное имя файла
-        val fileName = generateUniqueFileName()
+        val fileName = generateUniqueFileName(path)
         return imageRepository.saveImage(
             bitmap,
-            File(outputPath),
+            File(path),
             fileName
         )
     }
 
 
-    private fun generateUniqueFileName(): String {
+    private fun generateUniqueFileName(path: String): String {
         var counter = 0
         var fileName: String
 
         do {
             fileName = "united_mask_${counter}.png"
             counter++
-        } while (File(outputPath, fileName).exists() && counter < 10000) // Защита от бесконечного цикла
+        } while (File(path, fileName).exists() && counter < MAX_FILENAME_ATTEMPTS)
 
         return fileName
     }

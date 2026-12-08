@@ -6,7 +6,7 @@ import kotlinx.parcelize.Parcelize
 @Parcelize
 data class PredictionHistoryItem(
     val timestamp: String, // Имя папки с результатами
-    val executionTime: Long, // Время выполнения в миллисекундах
+    val executionTime: Long?, // Полное время обработки; null — нет данных.
     val memoryUsageBytes: Long,
     val outputPath: String,
     val imageWidth: Int,

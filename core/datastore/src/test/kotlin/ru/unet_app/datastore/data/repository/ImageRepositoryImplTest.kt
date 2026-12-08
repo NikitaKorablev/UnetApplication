@@ -21,6 +21,41 @@ class ImageRepositoryImplTest {
     private val repository = ImageRepositoryImpl(context)
 
     @Test
+    fun testFullDurationSurvivesMetadataRoundTrip() {
+        val directory = File(context.cacheDir, "full-duration").apply { mkdirs() }
+        val file = File(directory, "metadata.json")
+        file.writeText(
+            JSONObject().put("width", 256).put("height", 256)
+                .put("executionTimeMs", 20).put("totalTimeMs", 1250)
+                .put("memoryUsageBytes", 1024).put("schemaVersion", 3)
+                .put("complete", true).put("assemblyTimeMs", 1000)
+                .put("modelSha256", "original-model").toString()
+        )
+        val loaded = requireNotNull(repository.loadMetadata(directory))
+        assertEquals(1250L, loaded.processingTimeMs)
+        assertEquals(20L, loaded.executionTimeMs)
+        assertTrue(repository.saveMetadata(loaded, directory))
+        val saved = JSONObject(file.readText())
+        assertEquals(1250L, saved.getLong("totalTimeMs"))
+        assertEquals(20L, saved.getLong("executionTimeMs"))
+        assertEquals(1000L, saved.getLong("assemblyTimeMs"))
+        assertEquals("original-model", saved.getString("modelSha256"))
+        assertEquals(loaded, repository.loadMetadata(directory))
+    }
+
+    @Test
+    fun testMissingDurationDoesNotDiscardDimensions() {
+        val directory = File(context.cacheDir, "missing-duration").apply { mkdirs() }
+        File(directory, "metadata.json").writeText(
+            JSONObject().put("width", 512).put("height", 256)
+                .put("memoryUsageBytes", 1024).toString()
+        )
+        val loaded = requireNotNull(repository.loadMetadata(directory))
+        assertEquals(512, loaded.width)
+        assertNull(loaded.processingTimeMs)
+    }
+
+    @Test
     fun testSaveImage() {
         val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
         val dir = context.cacheDir

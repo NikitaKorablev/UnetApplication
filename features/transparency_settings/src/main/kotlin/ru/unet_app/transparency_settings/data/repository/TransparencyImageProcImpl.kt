@@ -1,3 +1,5 @@
+@file:Suppress("MagicNumber") // ARGB shifts, channel masks and channel maxima are pixel format constants.
+
 package ru.unet_app.transparency_settings.data.repository
 
 import android.graphics.Bitmap

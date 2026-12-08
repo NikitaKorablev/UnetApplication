@@ -6,9 +6,11 @@ import android.os.Environment
 import android.util.Log
 import ru.unet_app.datastore.domain.repository.ImageRepository
 import ru.unet_app.model.InferenceMetadata
+import ru.unet_app.datastore.data.ResultMetadataReader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,10 +26,14 @@ class ImageRepositoryImpl @Inject constructor(
     ): Boolean {
         return try {
             val file = File(directory, fileName)
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, file.outputStream())
-            true
-        } catch (e: Exception) {
-            e.printStackTrace()
+            file.outputStream().use { output ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, output)
+            }
+        } catch (e: IOException) {
+            Log.e("ImageRepositoryImpl", "Error saving image ${fileName}", e)
+            false
+        } catch (e: SecurityException) {
+            Log.e("ImageRepositoryImpl", "Storage access denied for ${fileName}", e)
             false
         }
     }
@@ -54,17 +60,22 @@ class ImageRepositoryImpl @Inject constructor(
                 Log.d("ImageRepositoryImpl", "Directory did not exist. Created: $created")
             }
 
-            val json = JSONObject().apply {
+            val file = File(directory, "metadata.json")
+            // Preserve diagnostic metrics and schema fields when saving an existing result.
+            val json = (if (file.exists()) JSONObject(file.readText()) else JSONObject()).apply {
                 put("width", metadata.width)
                 put("height", metadata.height)
                 put("executionTimeMs", metadata.executionTimeMs)
+                put("totalTimeMs", metadata.totalTimeMs)
                 put("memoryUsageBytes", metadata.memoryUsageBytes)
             }
-            val file = File(directory, "metadata.json")
             file.writeText(json.toString())
             Log.d("ImageRepositoryImpl", "Metadata saved successfully to: ${file.absolutePath}")
             true
-        } catch (e: Exception) {
+        } catch (e: IOException) {
+            Log.e("ImageRepositoryImpl", "Error saving metadata to ${directory.absolutePath}", e)
+            false
+        } catch (e: org.json.JSONException) {
             Log.e("ImageRepositoryImpl", "Error saving metadata to ${directory.absolutePath}: ${e.message}", e)
             false
         }
@@ -78,18 +89,18 @@ class ImageRepositoryImpl @Inject constructor(
         }
 
         return try {
-            val json = JSONObject(file.readText())
             Log.d("ImageRepositoryImpl", "Metadata loaded from: ${file.absolutePath}")
-            InferenceMetadata(
-                width = json.getInt("width"),
-                height = json.getInt("height"),
-                executionTimeMs = json.getLong("executionTimeMs"),
-                memoryUsageBytes = json.getLong("memoryUsageBytes")
-            )
-        } catch (e: Exception) {
+            ResultMetadataReader.read(directory)
+        } catch (e: IOException) {
+            Log.e("ImageRepositoryImpl", "Error loading metadata: ${e.message}", e)
+            null
+        } catch (e: org.json.JSONException) {
             Log.e("ImageRepositoryImpl", "Error loading metadata: ${e.message}", e)
             null
         }
     }
 
+    private companion object {
+        const val PNG_QUALITY = 100
+    }
 }

@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.compose.compiler)
     id("kotlin-parcelize")
 }
 
@@ -46,7 +47,7 @@ android {
         jvmTarget = "17"
     }
     buildFeatures {
-        viewBinding = true
+        compose = true
     }
 
     sourceSets {
@@ -57,9 +58,16 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.ui)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.activity)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(projects.core.segmentation)
+    implementation(projects.services.segmentation)
+    implementation(libs.coroutines.android)
     implementation(projects.core.domain)
     implementation(projects.core.model)
-    implementation(projects.core.unet)
     implementation(projects.core.datastore)
     implementation(projects.features.transparencySettings)
     implementation(projects.features.inferenceDetails)
@@ -77,10 +85,8 @@ dependencies {
 //    implementation("com.facebook.soloader:soloader:0.10.5")
 
     implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.activity)
-    implementation(libs.androidx.constraintlayout)
 
     // ViewModel
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
@@ -93,5 +99,4 @@ dependencies {
     testImplementation(libs.androidx.lifecycle.viewmodel.ktx)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.robolectric)
 }

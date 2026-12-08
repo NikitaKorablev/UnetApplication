@@ -1,8 +1,9 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.UnetClass" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item getClassName="colorPrimary">@color/my_light_primary</item> -->
+<resources>
+    <!-- Base application theme: light-only, white system bars with dark icons. -->
+    <style name="Base.Theme.UnetClass" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Pre-draw appearance before enableEdgeToEdge runs in MainActivity. -->
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <style name="Theme.UnetClass" parent="Base.Theme.UnetClass" />

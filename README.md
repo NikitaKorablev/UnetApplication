@@ -1,10 +1,10 @@
 # UnetClass (U-Net Image Segmentation)
 
-A powerful Android application for **semantic image segmentation** using **U-Net neural networks** with support for multiple inference engines (**PyTorch Mobile** and **TensorFlow Lite**). Designed for scientific visualization of cellular structures in microscopy images.
+An Android application for **semantic image segmentation** using **U-Net neural networks** with **PyTorch Mobile** and **TensorFlow Lite / LiteRT** backends. Designed for visualization of cellular structures in microscopy images.
 
 ## 🎯 Overview
 
-**UnetClass** is a production-ready Android application that performs real-time image segmentation using U-Net models. The app processes microscopy images and identifies **6 different cellular structures**:
+**UnetClass** processes selected microscopy images using U-Net models and identifies **6 different cellular structures**:
 
 - **Mitochondria** - Cellular energy producers
 - **PSD** (Postsynaptic Density) - Synaptic connection markers
@@ -26,7 +26,7 @@ UnetClass/
 ├── :app                           # Android Application module
 ├── :core
 │   ├── :core:model               # Domain models & data classes
-│   ├── :core:domain              # Domain layer interfaces & use cases
+│   ├── :core:domain              # Router marker interface
 │   ├── :core:datastore           # Data persistence & repositories
 │   └── :core:unet                # ML inference engine (PyTorch & TFLite)
 └── :features
@@ -108,38 +108,31 @@ classDef unknown fill:#FFADAD,stroke:#000,stroke-width:2px,color:#000;
 |--------|------|-------------|----------------|
 | **`:app`** | Android Application | Main app with UI, ViewModels, navigation & Hilt setup | `MainActivity`, `MainViewModel`, Use Cases |
 | **`:core:unet`** | Android Library | Dual ML inference engine (PyTorch + TFLite) with tiled processing | `UnetModel`, `PyTorchModel`, `TFLiteModel`, `SplitImageIntoTilesUseCase` |
-| **`:core:model`** | Android Library | Shared domain models & data classes | `Tile`, `ImageData`, `PredictedClasses`, `TransparencyState`, `ResultState` |
+| **`:core:model`** | Android Library | Shared domain models & data classes | `Tile`, `ImageData`, `PredictedClasses`, `TransparencyState`, `ResultState`, `InferenceMetadata` |
 | **`:core:datastore`** | Android Library | Data persistence & repository implementations | `ImageRepository`, `PredictionHistoryRepository`, `ImageSaver` |
-| **`:core:domain`** | Android Library | Pure Kotlin domain layer with business logic | `Router` interface |
+| **`:core:domain`** | Android Library | Navigation contract placeholder; currently contains an empty marker interface | `Router` interface |
 | **`:features:inference_details`** | Android Feature | Detailed inference results & fullscreen viewer | `DetailActivity`, `FullscreenActivity` |
 | **`:features:transparency_settings`** | Android Feature | UI for adjusting class visualization opacities | `TransparencySettingsActivity`, `TransparencyViewModel` |
 
-> ⚠️ **Architecture Refactoring In Progress**  
-> Currently, some modules violate strict Clean Architecture principles (e.g., `:features:transparency_settings` and `:core:unet` depend directly on `:core:datastore`). Active work is underway to eliminate these dependencies by introducing proper domain interfaces and ensuring feature modules only depend on the domain layer, not data implementations.
->
-> 🔧 **Feature Extraction In Progress**  
-> The `:app` module still contains components that should be extracted into dedicated feature modules:
-> - **History Component** (`presentation.HistoryAdapter`) - Prediction history list UI  
-> These will be progressively moved to separate `:features:*` modules to reduce `:app` module coupling and improve modularity.
+> **Current architecture:** `:features:transparency_settings` and `:core:unet` depend directly on `:core:datastore`. Segmentation and saving use cases, along with the history UI (`presentation.HistoryAdapter`), remain in `:app`. The module boundaries do not enforce strict Clean Architecture.
 
 ## 🚀 Supported Inference Engines
 
 | Engine | Backend | Acceleration | Status | Model File |
 | :--- | :--- | :--- | :---: | :--- |
 | **PyTorch Mobile** | `PyTorchModel` | CPU | ✅ Active | `traced_model.pt` |
-| **TensorFlow Lite** | `TFLiteModel` | GPU (LiteRT) | ✅ Active | `tiny_unet_v3.tflite` |
+| **TensorFlow Lite** | `TFLiteModel` | GPU, with CPU fallback during initialization (LiteRT) | ✅ Active | `tiny_unet_v3.tflite` |
 
 ### Engine Features
 
 **PyTorch Mobile:**
-- Batch processing support
+- Sequential tile inference (one `forward()` call per tile)
 - Direct tensor manipulation
-- Full PyTorch ecosystem access
 - Model format: TorchScript (`.pt`)
 
 **TensorFlow Lite with LiteRT:**
-- GPU acceleration via Android LiteRT (formerly TFLite)
-- ImageProcessor pipeline (normalization + grayscale conversion)
+- LiteRT `CompiledModel` API with GPU acceleration and CPU fallback if GPU initialization fails
+- Manual normalization of grayscale pixel values to [0, 1]; the declared `ImageProcessor` is not used by inference
 - Optimized for mobile deployment
 - Model format: TFLite (`.tflite`)
 
@@ -148,10 +141,10 @@ classDef unknown fill:#FFADAD,stroke:#000,stroke-width:2px,color:#000;
 The image segmentation process follows these steps:
 
 1. **Image Selection** - User selects microscopy image from gallery
-2. **Preprocessing** - Convert to grayscale and normalize to [0, 1]
-3. **Tile Splitting** - Divide image into 256x256 tiles with 32px overlap
-4. **Inference** - Run each tile through selected ML model (PyTorch or TFLite)
-5. **Stitching** - Combine tile predictions using overlap blending
+2. **Preprocessing** - Convert the selected image to grayscale
+3. **Tile Splitting** - Divide image into 256x256 tiles with a 192px step (64px overlap; edge tiles may overlap more)
+4. **Inference** - Normalize tile pixels to [0, 1] and run each tile through the selected model (TFLite by default, or PyTorch)
+5. **Stitching** - Copy the central 192x192 region of each prediction, discarding a 32px margin on each side; overlapping writes overwrite earlier values without blending
 6. **Label Generation** - Create masks for each of 6 classes
 7. **Post-processing** - Generate united mask and save results
 8. **Visualization** - Display with configurable transparency per class
@@ -160,10 +153,16 @@ The image segmentation process follows these steps:
 
 Key performance metrics tracked:
 
-1. **Execution Time** - Per-prediction inference time (ms), stored in history
-2. **Tile Processing** - 256x256 tile size optimized for mobile GPU memory
-3. **Overlap Strategy** - 32px shift reduces edge artifacts in stitched results
-4. **Memory Efficiency** - Tiled approach allows processing large images on devices with limited RAM
+1. **Execution Time** - Time spent in `model.predict()` (ms), excluding model initialization, tile splitting and file saving
+2. **Memory Usage** - Sum of non-negative Java and native heap deltas around `model.predict()`; this is not peak memory usage
+3. **Image Dimensions** - Width and height saved with the inference metrics in `metadata.json` and displayed in the details screen
+4. **Tile Processing** - 256x256 tiles; full-image masks and the tile list still consume memory proportional to image size
+
+### Current limitations
+
+- Input images must be at least 256 pixels in both dimensions; the tile splitter does not pad smaller images.
+- Stitching discards tile margins even at image edges, leaving a 32px outer border without predictions.
+- The main screen lists predictions created in the current session. Saved-history loading is not wired into that screen, and the history repository scans public `Pictures/UnetClass` while new results are saved in app-specific external storage.
 
 ## 🛠️ Tech Stack
 
@@ -224,43 +223,45 @@ implementation(libs.work.runtime)
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Android Studio (latest stable)
+- Android Studio compatible with the configured Android Gradle Plugin (8.13.0)
 - JDK 17
-- Android SDK 36 (compile), 34 (target)
+- Android SDK Platform 36 (compile); the app targets API 34
 - Minimum Android 7.0 (API 24)
 
 ### Build & Run
 
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd UnetClassApplication/UnetApplication
+# From the checkout directory containing settings.gradle.kts and gradlew
 
 # Build the project
-./gradlew assembleDebug
+./gradlew :app:assembleDebug
 
 # Install on device
-./gradlew installDebug
+./gradlew :app:installDebug
 ```
+
+On Windows PowerShell, use `.\gradlew.bat :app:assembleDebug` and `.\gradlew.bat :app:installDebug`. Installation requires a connected device or running emulator. Configure the Android SDK through Android Studio or `sdk.dir` in an untracked `local.properties` file. The repository includes the Gradle 8.13 wrapper.
 
 ### Model Files
 
-Place the following model files in the `core/unet/src/main/assets/` directory:
+The following model files are already tracked in `core/unet/src/main/assets/`:
 
 - `traced_model.pt` - PyTorch TorchScript model
 - `tiny_unet_v3.tflite` - TensorFlow Lite model
 
-These models should be trained on cellular structure segmentation with 6 output classes.
+Replacement models must match the existing single-channel 256x256 input and six-class, channel-first output layout: mitochondria, PSD, vesicles, axon, boundaries, mitochondrial boundaries. Merely providing six output classes is not sufficient for compatibility.
 
 ## 📱 Usage
 
 1. **Launch the app** and tap "Select Image"
 2. **Choose a microscopy image** from your gallery
-3. **Tap "Predict"** to run segmentation
+3. **Choose a backend** in the model menu (TFLite is selected by default), then tap "Predict"
 4. **View results** - The segmented image will be displayed
 5. **Adjust transparency** - Open settings to tweak visibility of each class
-6. **Browse history** - Previous predictions are saved and accessible
-7. **View details** - Tap "More Info" to see individual class masks
+6. **Browse history** - Select a prediction from the current session
+7. **View details** - Tap "More Info" for the selected history item to see individual class masks, image dimensions, execution time and memory usage
+
+Results are saved under the app-specific external `Pictures/UnetClass/<timestamp>/` directory: `united_mask.png`, six `<class>_prediction.png` files and `metadata.json`.
 
 ## 🧪 Testing
 
@@ -268,16 +269,18 @@ These models should be trained on cellular structure segmentation with 6 output 
 # Run unit tests
 ./gradlew test
 
-# Run instrumented tests
-./gradlew connectedAndroidTest
-
 # Run lint checks
 ./gradlew lint
+
+# Run static analysis (currently configured with ignoreFailures = true)
+./gradlew detekt
 ```
+
+Unit tests use JUnit, MockK and Robolectric. The [Android CI workflow](.github/workflows/test.yml) runs `./gradlew test` with JDK 17 and uploads test reports. Instrumentation dependencies are configured, but there are currently no checked-in `src/androidTest` tests. On Windows, replace `./gradlew` with `.\gradlew.bat`.
 
 ## 🔮 Future Enhancements
 
-- [ ] Export results in multiple formats (PNG, TIFF, NIfTI)
+- [ ] Additional export formats (TIFF, NIfTI); PNG masks are already saved
 - [ ] Cloud model synchronization
 - [ ] Custom model import
 - [ ] Batch processing mode
@@ -286,7 +289,7 @@ These models should be trained on cellular structure segmentation with 6 output 
 
 ## 📄 License
 
-This project structure is designed for educational and research purposes in the field of biomedical image analysis.
+No license file is currently included in the repository.
 
 ## 👥 Contributing
 
