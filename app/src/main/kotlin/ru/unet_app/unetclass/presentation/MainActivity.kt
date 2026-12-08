@@ -3,21 +3,26 @@ package ru.unet_app.unetclass.presentation
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import ru.unet_app.core.ui.UnetColors
 import ru.unet_app.core.ui.UnetTheme
 import ru.unet_app.unetclass.presentation.viewmodel.MainViewModel
 import ru.unet_app.transparency_settings.presentation.TransparencyViewModel
@@ -55,6 +60,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            // Белая полоса, тёмные часы/иконки на всех API и при любой системной теме.
+            statusBarStyle = SystemBarStyle.light(
+                UnetColors.surface.toArgb(),
+                UnetColors.surface.toArgb(),
+            ),
+            // Прозрачный низ на жестовой навигации, тёмный скрим на кнопочной (API < 29).
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK),
+        )
         setContent {
             UnetTheme {
                 AppNavHost(

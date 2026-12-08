@@ -30,6 +30,7 @@ internal fun AppNavHost(
     }
 
     BackHandler(enabled = backStack.size > 1, onBack = goBack)
+    SystemBarsAppearance(lightContent = route.firstOrNull() == "fullscreen")
     saveableStateHolder.SaveableStateProvider(encodedRoute) {
         when (route.firstOrNull()) {
             "home" -> HomeScreen(
