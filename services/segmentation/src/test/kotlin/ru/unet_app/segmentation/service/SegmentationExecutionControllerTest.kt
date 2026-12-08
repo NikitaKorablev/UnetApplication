@@ -13,6 +13,7 @@ import ru.unet_app.segmentation.domain.Backend
 import ru.unet_app.segmentation.domain.Dimensions
 import ru.unet_app.segmentation.domain.MonotonicClock
 import ru.unet_app.segmentation.domain.Progress
+import ru.unet_app.segmentation.domain.Region
 import ru.unet_app.segmentation.domain.RunMetadata
 import ru.unet_app.segmentation.domain.SegmentationResultStore
 import ru.unet_app.segmentation.domain.SegmentationRunner

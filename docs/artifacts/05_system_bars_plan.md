@@ -327,7 +327,7 @@ adb shell settings put system accelerometer_rotation 1
 - [x] `values-night/themes.xml` удалён или приведён к светлому виду.
 - [x] Полоса `#FFFFFF` и тёмные часы/иконки на главном, результате и прозрачности (портрет, ландшафт, светлая и тёмная системная тема).
 - [x] Fullscreen: прозрачный бар со светлыми иконками; выход восстанавливает белый бар.
-- [ ] `assembleDebug`, `lintDebug`, `test`, `detekt` — без новых ошибок.
+- [x] `assembleDebug`, `lintDebug`, `test`, `detekt` — без новых ошибок.
 - [ ] Скриншоты «до/после» приложены к PR.
 - [x] Обновлены `docs/09_design_discrepancies.md` (DS-20) и `docs/01_index.md`.
 
@@ -366,8 +366,14 @@ adb shell settings put system accelerometer_rotation 1
 - Fullscreen (тап по превью маски): фон `#000000` в зоне бара, иконки светлые, белой полосы нет; после `BACK` полоса снова `#FFFFFF` с тёмными иконками.
 - Ландшафт: полоса белая, контент не перекрывает вырез и начинается ниже бара; `safeDrawingPadding()` не потребовался.
 
+### Unit-тесты: исправление сломанной сборки тестов
+
+`.\gradlew.bat test` до этой правки падал на компиляции `services/segmentation/src/test/.../SegmentationExecutionControllerTest.kt`: в файле использовался `Region`, но не было импорта `ru.unet_app.segmentation.domain.Region`, из-за чего `writeRegion` не переопределял метод интерфейса. Ошибка была на `dev` с 29 ноября и не связана с системными барами.
+
+Исправление — одна строка импорта в тесте. После него `.\gradlew.bat test` и `:services:segmentation:testDebugUnitTest` проходят полностью.
+
 ### Известное ограничение проверки
 
-`.\gradlew.bat test` падает не из-за этих изменений, а на компиляции теста `services/segmentation/src/test/.../SegmentationExecutionControllerTest.kt:137-139`: тест ссылается на отсутствующий `Region` и метод `writeRegion`, которых нет в текущем контракте. Файл не входит в дифф этой задачи; остальные unit-тесты (`core:model`, `core:datastore`, `core:segmentation`, `features:*`) проходят. `:app:detekt` выполнен без замечаний. Этот тест нужно чинить отдельной задачей, чтобы чек-лист `test` стал зелёным.
+`.\gradlew.bat test` на `dev` до этой задачи падал на компиляции `services/segmentation/src/test/.../SegmentationExecutionControllerTest.kt` (отсутствовал импорт `Region`). Исправлено в этом же PR, сейчас весь `test` зелёный.
 
 Скриншоты «до/после» в PR не приложены: PR ещё не создан; локальные снимки проверки лежат во временной папке сессии.
