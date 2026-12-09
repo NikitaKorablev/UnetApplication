@@ -50,6 +50,17 @@ android {
         }
     }
 
+    // Отдельные APK под каждую архитектуру: каждый содержит только свои нативные
+    // библиотеки. Включается флагом -PabiSplits, обычные сборки остаются универсальными.
+    splits {
+        abi {
+            isEnable = project.hasProperty("abiSplits")
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
