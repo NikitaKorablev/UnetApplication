@@ -1,6 +1,7 @@
 package ru.unet_app.unetclass.presentation
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -21,9 +22,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import ru.unet_app.core.ui.UnetColors
 import ru.unet_app.core.ui.UnetTheme
+import ru.unet_app.unetclass.R
 import ru.unet_app.unetclass.presentation.viewmodel.MainViewModel
 import ru.unet_app.transparency_settings.presentation.TransparencyViewModel
 
@@ -32,6 +35,8 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
     private val transparencyViewModel: TransparencyViewModel by viewModels()
     private var composeError by mutableStateOf<String?>(null)
+    private val savedMaskViewer by lazy { SavedMaskViewer(applicationContext) }
+    private var viewerLaunched = false
 
     private val pickImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let {
@@ -75,6 +80,7 @@ class MainActivity : ComponentActivity() {
                     mainViewModel = viewModel,
                     transparencyViewModel = transparencyViewModel,
                     errorMessage = composeError,
+                    onOpenMask = ::openSavedMask,
                     actions = HomeScreenActions(
                         onPickImage = { pickImage.launch(arrayOf("image/png", "image/jpeg")) },
                         onDismissError = { composeError = null },
@@ -89,6 +95,31 @@ class MainActivity : ComponentActivity() {
             }
         }
         observeErrors()
+        lifecycleScope.launch { savedMaskViewer.cleanExpiredCopies() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewerLaunched = false
+    }
+
+    // Fallback catches keep the user on the result screen with a toast; exception details
+    // are not shown because they leak provider internals.
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private suspend fun openSavedMask(resultPath: String) {
+        if (viewerLaunched) return
+        try {
+            val intent = savedMaskViewer.prepare(resultPath)
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || viewerLaunched) return
+            startActivity(intent)
+            viewerLaunched = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.no_image_viewer, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.cannot_open_saved_mask, Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onStart() {

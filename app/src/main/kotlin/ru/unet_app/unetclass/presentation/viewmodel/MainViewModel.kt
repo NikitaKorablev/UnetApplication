@@ -2,9 +2,8 @@ package ru.unet_app.unetclass.presentation.viewmodel
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
-import android.provider.OpenableColumns
+import android.util.Size
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,6 +35,13 @@ data class HistoryScreenState(
     val errorMessage: String? = null,
 )
 
+data class ImagePreview(
+    val bitmap: Bitmap,
+    val fileName: String?,
+    val dimensions: Size,
+    val sourceUri: Uri?,
+)
+
 @HiltViewModel
 class MainViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -44,13 +50,13 @@ class MainViewModel @Inject constructor(
     private val history: PredictionHistoryRepository,
 ) : ViewModel() {
     val buttonsStateManager = ButtonsStateManager()
-    private val _bitmap = MutableStateFlow<Bitmap?>(null)
-    val bitmap = _bitmap.asStateFlow()
-    private val _fileName = MutableStateFlow<String?>(null)
-    val fileName = _fileName.asStateFlow()
+    private val previewDecoder = PreviewDecoder(context)
+    private val _preview = MutableStateFlow<ImagePreview?>(null)
+    val preview = _preview.asStateFlow()
     private val _usePyTorch = MutableStateFlow(false)
     val usePyTorch = _usePyTorch.asStateFlow()
-    private var selectedUri: Uri? = null
+    private var selectionVersion = 0L
+    private var launchedVersion = 0L
     private var previewJob: Job? = null
     private val _historyScreenState = MutableStateFlow(HistoryScreenState())
     val historyScreenState = _historyScreenState.asStateFlow()
@@ -71,10 +77,15 @@ class MainViewModel @Inject constructor(
                 if (current != null && !current.active && lastTerminalId != current.request.id) {
                     lastTerminalId = current.request.id
                     if (current.status == TaskStatus.SUCCEEDED) {
+                        val completedVersion = launchedVersion
                         refreshHistory()
-                        _historyScreenState.value.items.firstOrNull {
-                            it.outputPath == current.outputPath
-                        }?.let(::loadHistoryImage)
+                        if (selectionVersion == completedVersion &&
+                            (selectionVersion == 0L || _preview.value?.sourceUri.toString() == current.request.source)
+                        ) {
+                            _historyScreenState.value.items.firstOrNull {
+                                it.outputPath == current.outputPath
+                            }?.let(::loadHistoryImage)
+                        }
                     } else current.error?.let { _errorMessage.emit(it) }
                 }
             }
@@ -83,29 +94,16 @@ class MainViewModel @Inject constructor(
 
     fun setSelectedImage(uri: Uri) {
         if (task.value?.active == true) return
-        selectedUri = uri
-        _selectedHistoryItem.value = null
-        updateButtons()
-        previewJob?.cancel()
-        previewJob = viewModelScope.launch {
-            try {
-                _fileName.value = withContext(Dispatchers.IO) { displayNameFor(uri) }
-                val preview = withContext(Dispatchers.IO) { decodePreview(uri) }
-                _bitmap.value = preview
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (e: IOException) {
-                _errorMessage.emit(e.message ?: "Не удалось открыть изображение")
-            } catch (e: SecurityException) {
-                _errorMessage.emit(e.message ?: "Не удалось открыть изображение")
-            }
-        }
+        openPreview(uri, null)
     }
 
     fun runSegmentation() {
-        val uri = selectedUri ?: return
+        val uri = _preview.value?.sourceUri ?: return
+        if (task.value?.active == true) return
         viewModelScope.launch {
             try {
                 val backend = if (_usePyTorch.value) Backend.PYTORCH else Backend.LITERT
+                launchedVersion = selectionVersion
                 when (val result = launcher.start(uri.toString(), backend)) {
                     LaunchResult.Busy ->
                         _errorMessage.emit("Дождитесь завершения текущей разметки")
@@ -129,24 +127,36 @@ class MainViewModel @Inject constructor(
     }
 
     fun loadHistoryImage(item: PredictionHistoryItem) {
-        _selectedHistoryItem.value = item
-        selectedUri = null
-        updateButtons()
+        openPreview(Uri.fromFile(File(item.outputPath, "united_mask.png")), item)
+    }
+
+    @Suppress("SwallowedException") // Access failures share one user-facing message.
+    private fun openPreview(uri: Uri, item: PredictionHistoryItem?) {
+        val version = ++selectionVersion
         previewJob?.cancel()
+        _selectedHistoryItem.value = item
+        _preview.value = null
+        updateButtons()
         previewJob = viewModelScope.launch {
             try {
-                _fileName.value = "united_mask.png"
-                _bitmap.value = withContext(Dispatchers.IO) {
-                    decodePreview(
-                        Uri.fromFile(File(item.outputPath, "united_mask.png"))
+                val image = withContext(Dispatchers.IO) { previewDecoder.decode(uri, item) }
+                if (version != selectionVersion) return@launch
+                if (image == null) {
+                    _errorMessage.emit(
+                        if (item == null) {
+                            "Не удалось прочитать изображение"
+                        } else {
+                            "Не удалось открыть результат"
+                        },
                     )
+                } else {
+                    _preview.value = image
+                    updateButtons()
                 }
-            }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (e: IOException) {
-                _errorMessage.emit(e.message ?: "Не удалось открыть результат")
+            } catch (e: IOException) {
+                if (version == selectionVersion) _errorMessage.emit(e.message ?: "Не удалось открыть изображение")
             } catch (e: SecurityException) {
-                _errorMessage.emit(e.message ?: "Не удалось открыть результат")
+                if (version == selectionVersion) _errorMessage.emit("Нет доступа к изображению")
             }
         }
     }
@@ -174,37 +184,8 @@ class MainViewModel @Inject constructor(
     private fun updateButtons() {
         buttonsStateManager.update(
             task.value?.active == true,
-            selectedUri != null,
+            _preview.value?.sourceUri != null,
             _selectedHistoryItem.value != null
         )
     }
-
-    private fun displayNameFor(uri: Uri): String? = context.contentResolver.query(
-        uri,
-        arrayOf(OpenableColumns.DISPLAY_NAME),
-        null,
-        null,
-        null,
-    )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-
-    private fun decodePreview(uri: Uri): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, bounds)
-        }
-        require(bounds.outWidth > 0 && bounds.outHeight > 0) {
-            "Не удалось прочитать изображение"
-        }
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > PREVIEW_MAX_DIMENSION) sample *= 2
-        return context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(
-                it,
-                null,
-                BitmapFactory.Options().apply { inSampleSize = sample }
-            )
-        }
-    }
 }
-
-private const val PREVIEW_MAX_DIMENSION = 1024

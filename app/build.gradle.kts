@@ -1,7 +1,7 @@
 import java.util.Properties
 
-// Release signing material lives outside the repository; see keystore.properties.
-val keystorePropertiesFile = rootProject.file("keystore.properties")
+// Release signing material lives in ./release (gitignored); see release/README.txt.
+val keystorePropertiesFile = rootProject.file("release/keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.isFile) {
         keystorePropertiesFile.inputStream().use { load(it) }
@@ -42,7 +42,7 @@ android {
     signingConfigs {
         if (keystorePropertiesFile.isFile) {
             create("release") {
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
@@ -69,7 +69,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Без keystore.properties релиз собирается неподписанным, а не debug-ключом.
+            // Без release/keystore.properties релиз собирается неподписанным, а не debug-ключом.
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -82,6 +82,17 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/LICENSE.md",
+                "META-INF/LICENSE-notice.md",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+            )
+        }
     }
 
     sourceSets {
@@ -131,6 +142,15 @@ dependencies {
     testImplementation(libs.mockk.android)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.lifecycle.viewmodel.ktx)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.testcore)
+    testImplementation(libs.androidx.arch.core.testing)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.mockk)
+    androidTestImplementation(libs.mockk.android)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

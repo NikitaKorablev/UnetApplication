@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,7 @@ import ru.unet_app.core.ui.UnetSpacing
 import ru.unet_app.core.ui.UnetSurfaceCard
 import ru.unet_app.model.PredictedClasses
 import ru.unet_app.model.processingTimeText
+import ru.unet_app.transparency_settings.R
 
 private const val PERCENT_SCALE = 100
 private const val BYTES_PER_MEGABYTE = 1024 * 1024
@@ -248,7 +250,7 @@ fun TransparencyScreen(
 fun TransparencyInlineControls(
     viewModel: TransparencyViewModel,
     resultPath: String,
-    onOpenFullscreen: (String, String) -> Unit,
+    onOpenMask: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val state by viewModel.transparencyState.collectAsState()
@@ -291,8 +293,8 @@ fun TransparencyInlineControls(
                     .fillMaxWidth()
                     .aspectRatio(INLINE_PREVIEW_ASPECT_RATIO)
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable {
-                        onOpenFullscreen("${resultPath}/united_mask.png", "Объединённая маска")
+                    .clickable(onClickLabel = stringResource(R.string.open_saved_mask), role = Role.Button) {
+                        onOpenMask(resultPath)
                     },
                 contentScale = ContentScale.Fit,
             )

@@ -1,0 +1,4 @@
+<paths>
+    <external-files-path name="results" path="Pictures/UnetClass/" />
+    <cache-path name="viewer" path="mask-viewer/" />
+</paths>

@@ -1,5 +1,6 @@
 package ru.unet_app.unetclass
 
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -10,7 +11,6 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,8 +29,6 @@ import ru.unet_app.segmentation.domain.TilePosition
 import ru.unet_app.segmentation.domain.CLASS_COUNT
 import ru.unet_app.segmentation.domain.CLASS_NAMES
 import ru.unet_app.segmentation.domain.TILE_SIZE
-import ru.unet_app.unetclass.presentation.MainActivity
-import androidx.test.core.app.ActivityScenario
 
 @RunWith(AndroidJUnit4::class)
 class SegmentationAndroidIntegrationTest {
@@ -123,34 +121,26 @@ class SegmentationAndroidIntegrationTest {
 
     @Test
     fun taskRepository_recoversActiveTaskAsInterruptedAndKeepsSingleSlot() = runBlocking {
-        val taskFile = File(context.filesDir, "segmentation-task.json")
-        val first = FileTaskRepository(context)
+        val taskDir = File(context.cacheDir, "task-recovery-${UUID.randomUUID()}")
+        check(taskDir.mkdir())
+        val isolatedContext = object : ContextWrapper(context) {
+            override fun getFilesDir(): File = taskDir
+        }
+        val first = FileTaskRepository(isolatedContext)
         val firstRequest = TaskRequest("persisted-task", "file:///source.png", Backend.PYTORCH)
         try {
-            taskFile.delete()
             assertTrue(first.reserve(firstRequest))
             assertTrue(first.running(firstRequest.id))
             assertFalse(first.reserve(TaskRequest("second-task", "file:///other.png", Backend.LITERT)))
 
-            val restarted = FileTaskRepository(context)
+            val restarted = FileTaskRepository(isolatedContext)
             restarted.initialize()
             assertEquals(TaskStatus.INTERRUPTED, restarted.task.value?.status)
             assertTrue(restarted.reserve(TaskRequest("second-task", "file:///other.png", Backend.LITERT)))
 
             restarted.finish("second-task", TaskStatus.CANCELLED, "test")
         } finally {
-            taskFile.delete()
-        }
-    }
-
-    @Test
-    fun mainActivity_exposesSegmentationControls() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                assertNotNull(activity.findViewById<android.view.View>(R.id.segmentationStatus))
-                assertNotNull(activity.findViewById<android.view.View>(R.id.cancelSegmentationBtn))
-                assertFalse(activity.findViewById<android.view.View>(R.id.cancelSegmentationBtn).isShown)
-            }
+            taskDir.deleteRecursively()
         }
     }
 

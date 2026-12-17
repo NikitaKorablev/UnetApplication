@@ -55,10 +55,10 @@ import ru.unet_app.core.ui.UnetColors
 import ru.unet_app.core.ui.UnetSpacing
 import ru.unet_app.core.ui.UnetSurfaceCard
 import ru.unet_app.core.ui.UnetSurfaceCardStyle
-import ru.unet_app.core.ui.UnetTextButton
 import ru.unet_app.datastore.data.PredictionHistoryItem
 import ru.unet_app.model.processingTimeText
 import ru.unet_app.unetclass.presentation.viewmodel.MainViewModel
+import ru.unet_app.unetclass.presentation.viewmodel.ImagePreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -74,8 +74,7 @@ internal fun HomeScreen(
     actions: HomeScreenActions,
     onOpenDetails: (PredictionHistoryItem) -> Unit,
 ) {
-    val bitmap by viewModel.bitmap.collectAsState()
-    val fileName by viewModel.fileName.collectAsState()
+    val preview = viewModel.preview.collectAsState().value
     val usePyTorch by viewModel.usePyTorch.collectAsState()
     val task by viewModel.task.collectAsState(initial = null)
     val canSelectImage by viewModel.buttonsStateManager.selectImageButtonIsEnabled.collectAsState()
@@ -84,7 +83,7 @@ internal fun HomeScreen(
     val historyState by viewModel.historyScreenState.collectAsState()
     val activeTask = task?.active == true
     val context = LocalContext.current
-    val isReadyForAnalysis = bitmap != null && selectedHistoryItem == null
+    val isReadyForAnalysis = preview?.sourceUri != null
     var dismissedTaskId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LazyColumn(
@@ -111,7 +110,7 @@ internal fun HomeScreen(
             }
         }
 
-        if (bitmap == null) {
+        if (preview == null) {
             item(key = "welcome") {
                 Column(verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall)) {
                     Text("Начните со снимка", style = MaterialTheme.typography.headlineSmall)
@@ -143,17 +142,18 @@ internal fun HomeScreen(
         }
 
         item(key = "analysis-card") {
-            if (bitmap == null) {
+            if (preview == null) {
                 EmptySelectionCard(
                     onSelectImage = actions.onPickImage,
                     onOpenDemo = { Toast.makeText(context, "Пока не реализовано", Toast.LENGTH_SHORT).show() },
                     canSelectImage = canSelectImage,
+                    errorMessage = errorMessage,
+                    onDismissError = actions.onDismissError,
                 )
             } else {
                 ReadyAnalysisCard(
                     state = ReadyAnalysisState(
-                        bitmap = bitmap!!,
-                        fileName = fileName,
+                        preview = preview,
                         usePyTorch = usePyTorch,
                         canSelectImage = canSelectImage,
                         canRunSegmentation = canRunSegmentation,
@@ -181,7 +181,7 @@ internal fun HomeScreen(
             }
         }
 
-        if (bitmap == null) {
+        if (preview == null) {
             item(key = "privacy") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -220,30 +220,11 @@ internal fun HomeScreen(
             }
         } else {
             item(key = "history-header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(UnetSpacing.small),
-                    ) {
-                        Text("Последние результаты", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            historyCountText(historyState.items.size),
-                            color = UnetColors.textTertiary,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    if (historyState.items.isNotEmpty()) {
-                        UnetTextButton(
-                            text = "Очистить",
-                            onClick = actions.onClearHistory,
-                            color = UnetColors.destructive,
-                        )
-                    }
-                }
+                HistoryHeader(
+                    count = historyCountText(historyState.items.size),
+                    canClear = historyState.items.isNotEmpty(),
+                    onClear = actions.onClearHistory,
+                )
             }
         }
 
@@ -293,6 +274,8 @@ private fun EmptySelectionCard(
     onSelectImage: () -> Unit,
     onOpenDemo: () -> Unit,
     canSelectImage: Boolean,
+    errorMessage: String?,
+    onDismissError: () -> Unit,
 ) {
     UnetSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
@@ -302,6 +285,7 @@ private fun EmptySelectionCard(
         ),
     ) {
         MicroscopyIcon(modifier = Modifier.align(Alignment.CenterHorizontally))
+        AnalysisError(errorMessage, onDismissError)
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(UnetSpacing.xSmall),
@@ -343,8 +327,7 @@ private fun EmptySelectionCard(
 }
 
 private data class ReadyAnalysisState(
-    val bitmap: android.graphics.Bitmap,
-    val fileName: String?,
+    val preview: ImagePreview,
     val usePyTorch: Boolean,
     val canSelectImage: Boolean,
     val canRunSegmentation: Boolean,
@@ -372,10 +355,10 @@ private fun ReadyAnalysisCard(
             contentSpacing = UnetSpacing.cardInner,
         ),
     ) {
-        ReadyImage(state.bitmap)
+        ReadyImage(state.preview.bitmap)
         ReadyFileRow(
-            bitmap = state.bitmap,
-            fileName = state.fileName,
+            dimensions = state.preview.dimensions,
+            fileName = state.preview.fileName,
             onReplaceImage = actions.onReplaceImage,
             canReplaceImage = state.canSelectImage,
         )
@@ -411,7 +394,7 @@ private fun ReadyImage(bitmap: android.graphics.Bitmap) {
 
 @Composable
 private fun ReadyFileRow(
-    bitmap: android.graphics.Bitmap,
+    dimensions: android.util.Size,
     fileName: String?,
     onReplaceImage: () -> Unit,
     canReplaceImage: Boolean,
@@ -427,7 +410,7 @@ private fun ReadyFileRow(
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                "${bitmap.width} × ${bitmap.height} px",
+                "${dimensions.width} × ${dimensions.height} px",
                 color = UnetColors.textSecondary,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -516,19 +499,7 @@ private fun ReadyRunSection(
             color = UnetColors.textSecondary,
         )
     }
-    if (errorMessage != null) {
-        Text(
-            text = errorMessage,
-            color = UnetColors.destructive,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        UnetButton(
-            text = "Закрыть сообщение",
-            onClick = onDismissError,
-            style = UnetButtonStyle(secondary = true),
-        )
-    }
+    AnalysisError(errorMessage, onDismissError)
 }
 
 @Composable

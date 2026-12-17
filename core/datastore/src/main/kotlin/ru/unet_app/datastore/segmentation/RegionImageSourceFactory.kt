@@ -65,9 +65,9 @@ class RegionImageSourceFactory @Inject constructor(
 
     @Suppress("DEPRECATION")
     private class RegionSource(private val decoder: BitmapRegionDecoder, orientation: Int) : ImageTileSource {
-        private val rotated = orientation in 5..8
-        override val dimensions = Dimensions(if (rotated) decoder.height else decoder.width,
-            if (rotated) decoder.width else decoder.height)
+        override val dimensions = orientedImageSize(decoder.width, decoder.height, orientation).let {
+            Dimensions(it.width, it.height)
+        }
         private val transform = Matrix().apply {
             val w = decoder.width.toFloat(); val h = decoder.height.toFloat()
             val corners = when (orientation) {

@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">UnetClass</string>
+    <string name="no_image_viewer">Нет приложения для просмотра изображений</string>
+    <string name="cannot_open_saved_mask">Не удалось открыть сохранённую маску</string>
 </resources>

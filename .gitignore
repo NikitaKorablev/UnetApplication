@@ -1,6 +1,8 @@
 .venv
 .vscode
 
+# Release artifacts, screenshots and signing material: local only
+/release/
 */release
 
 # Android
